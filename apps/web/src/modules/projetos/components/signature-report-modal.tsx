@@ -103,9 +103,9 @@ function SignerCard({ signer }: { signer: PdfSignerReport }) {
         </div>
         <div>
           <span className="text-[var(--muted-foreground)]">Carimbo de tempo (TSA): </span>
-          {signer.origin === "GOV_BR" && signer.timestampStatus === "MISSING" ? (
+          {signer.timestampStatus === "MISSING" ? (
             <span className="text-[var(--muted-foreground)] font-medium">
-              Dispensado (padrão gov.br)
+              Não presente (opcional)
             </span>
           ) : (
             <span
@@ -219,7 +219,7 @@ export function SignatureReportModal({
               <div className="border border-[var(--border)] rounded-lg p-4 space-y-2 bg-[var(--muted)]/20">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
                   <span>
-                    Modo: <strong className="text-[var(--foreground)]">Estrito Online (LCR/OCSP + TSA)</strong>
+                    Modo: <strong className="text-[var(--foreground)]">Online (Cadeia + LCR/OCSP)</strong>
                   </span>
                   <span>
                     Verificado em:{" "}

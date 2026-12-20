@@ -41,3 +41,10 @@ Foram concluídas **20/20 ações** (`T001`–`T020`) registradas em `actions.md
 - `_reversa_forward/001-validacao-assinatura-pdf/actions.md`
 - `_reversa_forward/001-validacao-assinatura-pdf/progress.jsonl`
 - `_reversa_forward/001-validacao-assinatura-pdf/data-delta.md`
+
+## Atualização 2026-12-20
+
+Ajustes aplicados após teste real em produção (`SPK-CSR-001-014-R00-1.pdf` validado pelo Assinador Serpro):
+
+- **Busca automática de ACs intermediárias via AIA (`caIssuers`):** `certificate-chain.ts` passou a reutilizar `safeFetchBytes` (guarda anti-SSRF, limite de 256 KB, máx. 6 fetches, profundidade 4 e cache em memória de 12 h) para baixar certificados `.crt`/`.cer`/`.p7b`/PEM ausentes no PDF (ex.: `AC SAFEWEB RFB v5`) e fechar a cadeia nas raízes ICP-Brasil/`gov.br` embutidas.
+- **Carimbo de tempo (TSA) opcional/informativo para certificados vigentes:** `signature-validator.service.ts` passou a aprovar assinaturas vigentes (`withinValidityWindow = true`) sem `TIMESTAMP_MISSING` tanto para `ICP-BRASIL` quanto para `GOV_BR` (compatível com Assinador Serpro e `validar.iti.gov.br`), mantendo erro (`TIMESTAMP_INVALID`) se o token TSA estiver presente e inválido e mantendo `PENDING` se a revogação da TSA estiver indisponível. O `SignatureReportModal` exibe *"Online (Cadeia + LCR/OCSP)"* e *"Não presente (opcional)"*.

@@ -70,7 +70,7 @@
   - **Validação real:** testado em PDF real assinado no `gov.br` (sem `trustedRoots` customizado) → `assinaturaValida: true`, `overallStatus: "VALID"`, `origin: "GOV_BR"`, `chainValid: true`, `revocationStatus: "GOOD"` (`CRL`), CPF extraído e `durationMs: 917`.
 - **Verificações finais (`2026-12-20`):**
   - `bun run typecheck`: **5/5 pacotes** aprovados (`exit 0`).
-  - `bun run test`: **67/67 testes** aprovados (`@atrium/database`: 29/29, `@atrium/web`: 4/4, `@atrium/api`: 34/34, `0` falhas, `exit 0`).
+  - `bun run test`: **69/69 testes** aprovados (`@atrium/database`: 29/29, `@atrium/web`: 4/4, `@atrium/api`: 36/36, `0` falhas, `exit 0`).
   - `bun run build`: **5/5 pacotes** compilados com sucesso (`Next.js 15.5.28` + `nest build`, `exit 0`).
 
 ## Histórico de alterações
@@ -80,3 +80,4 @@
 | 2026-12-20 | Versão inicial gerada por `/reversa-to-do` | reversa |
 | 2026-12-20 | Execução concluída de `T001`–`T020` com `typecheck`, `test` (65/65) e `build` (5/5) aprovados por `/reversa-coding` | reversa |
 | 2026-12-20 | Cadeia oficial `gov.br` (`chain-iti`) embutida, parser DER streaming de CRL, fix SAN CPF/CNPJ e dispensa de TSA para `GOV_BR` (Opção 1); `test` 67/67 e PDF real `gov.br` aprovado | reversa |
+| 2026-12-20 | Ajuste pós-teste real (`SPK-CSR-001-014-R00-1.pdf` vs Assinador Serpro): busca automática de ACs intermediárias via AIA `caIssuers` (`.crt`/`.cer`/`.p7b`/PEM, anti-SSRF + cache) e TSA opcional/informativo para certificados vigentes; `test` 69/69 e `build` 5/5 | reversa |

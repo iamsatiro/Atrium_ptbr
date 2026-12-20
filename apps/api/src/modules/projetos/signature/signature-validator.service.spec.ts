@@ -274,7 +274,7 @@ describe("SignatureValidatorService", () => {
     expect(res.relatorioValidacao.signers[0].timestampStatus).toBe("VALID");
   });
 
-  it("reprova PDF sem carimbo de tempo TSA no modo estrito", async () => {
+  it("aprova PDF ICP-Brasil vigente sem carimbo de tempo TSA (TSA opcional/informativo)", async () => {
     const ca = await issueCert({ cn: "AC Raiz ICP-Brasil Teste", serial: 1, isCa: true });
     const signer = await issueCert({ cn: "Eng. Sem TSA", serial: 2, issuerCert: ca.cert, issuerKey: ca.keys.privateKey });
     const trustedRoots: TrustedCertificateEntry[] = [
@@ -290,8 +290,101 @@ describe("SignatureValidatorService", () => {
       revocationChecker: makeFakeRevocationChecker({ "2": "GOOD" }),
     });
 
+    expect(res.assinaturaValida).toBe(true);
+    expect(res.relatorioValidacao.overallStatus).toBe("VALID");
+    expect(res.relatorioValidacao.signers[0].timestampStatus).toBe("MISSING");
+    expect(res.relatorioValidacao.signers[0].errors).toEqual([]);
+  });
+
+  it("reprova PDF quando carimbo de tempo TSA está presente mas não confiável", async () => {
+    const ca = await issueCert({ cn: "AC Raiz ICP-Brasil Teste", serial: 1, isCa: true });
+    const rogueCa = await issueCert({ cn: "AC Não Confiável", serial: 99, isCa: true });
+    const signer = await issueCert({ cn: "Eng. TSA Invalida", serial: 2, issuerCert: ca.cert, issuerKey: ca.keys.privateKey });
+    const rogueTsa = await issueCert({ cn: "TSA Falsa", serial: 3, issuerCert: rogueCa.cert, issuerKey: rogueCa.keys.privateKey });
+    const trustedRoots: TrustedCertificateEntry[] = [
+      { origin: "ICP-BRASIL", label: "AC Raiz ICP-Brasil Teste", certificate: ca.cert, der: Buffer.from(ca.cert.toSchema().toBER(false)) },
+    ];
+
+    const pdf = await buildSignedPdf({
+      signers: [
+        { cert: signer.cert, privateKey: signer.keys.privateKey, caCert: ca.cert, withTsa: true, tsaCert: rogueTsa.cert, tsaKey: rogueTsa.keys.privateKey },
+      ],
+    });
+
+    const res = await service.validateBuffer(pdf, "tsa-invalida.pdf", {
+      trustedRoots,
+      revocationChecker: makeFakeRevocationChecker({ "2": "GOOD", "3": "GOOD" }),
+    });
+
     expect(res.assinaturaValida).toBe(false);
-    expect(res.relatorioValidacao.errorCode).toBe("TIMESTAMP_MISSING");
+    expect(res.relatorioValidacao.errorCode).toBe("TIMESTAMP_INVALID");
+  });
+
+  it("fecha cadeia ICP-Brasil buscando AC intermediária via extensão AIA caIssuers", async () => {
+    const root = await issueCert({ cn: "AC Raiz ICP-Brasil AIA Teste", serial: 1, isCa: true });
+    const intermediate = await issueCert({
+      cn: "AC Intermediaria RFB Teste",
+      serial: 10,
+      isCa: true,
+      issuerCert: root.cert,
+      issuerKey: root.keys.privateKey,
+    });
+    const signer = await issueCert({
+      cn: "Eng. Sem Intermediaria Embutida",
+      serial: 20,
+      issuerCert: intermediate.cert,
+      issuerKey: intermediate.keys.privateKey,
+    });
+
+    // Anexa extensão AIA caIssuers apontando para o certificado da AC intermediária
+    const aia = new pkijs.InfoAccess({
+      accessDescriptions: [
+        new pkijs.AccessDescription({
+          accessMethod: "1.3.6.1.5.5.7.48.2",
+          accessLocation: new pkijs.GeneralName({
+            type: 6,
+            value: "http://ac.icp.example/intermediaria-rfb.crt",
+          }),
+        }),
+      ],
+    });
+    signer.cert.extensions = signer.cert.extensions ?? [];
+    signer.cert.extensions.push(
+      new pkijs.Extension({
+        extnID: "1.3.6.1.5.5.7.1.1",
+        critical: false,
+        extnValue: aia.toSchema().toBER(false),
+        parsedValue: aia,
+      }),
+    );
+    await signer.cert.sign(intermediate.keys.privateKey, "SHA-256");
+
+    const intermediateDer = Buffer.from(intermediate.cert.toSchema().toBER(false));
+    const trustedRoots: TrustedCertificateEntry[] = [
+      {
+        origin: "ICP-BRASIL",
+        label: "AC Raiz ICP-Brasil AIA Teste",
+        certificate: root.cert,
+        der: Buffer.from(root.cert.toSchema().toBER(false)),
+      },
+    ];
+
+    // PDF embute apenas o certificado do signatário (passa signer.cert como segundo cert dummy para simular ausência da intermediária)
+    const pdf = await buildSignedPdf({
+      signers: [{ cert: signer.cert, privateKey: signer.keys.privateKey, caCert: signer.cert, withTsa: false }],
+    });
+
+    const res = await service.validateBuffer(pdf, "aia-chain.pdf", {
+      trustedRoots,
+      revocationChecker: makeFakeRevocationChecker({ "14": "GOOD", "20": "GOOD" }),
+      aiaDnsLookupFn: async () => [{ address: "200.160.2.3", family: 4 }],
+      aiaFetchFn: async () => new Response(new Uint8Array(intermediateDer), { status: 200 }),
+    });
+
+    expect(res.assinaturaValida).toBe(true);
+    expect(res.relatorioValidacao.overallStatus).toBe("VALID");
+    expect(res.relatorioValidacao.signers[0].chainValid).toBe(true);
+    expect(res.relatorioValidacao.signers[0].origin).toBe("ICP-BRASIL");
   });
 
   it("reprova PDF quando certificado está revogado", async () => {

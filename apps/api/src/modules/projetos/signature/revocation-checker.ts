@@ -146,14 +146,14 @@ async function readResponseWithLimit(response: Response, maxBytes: number): Prom
   return Buffer.concat(chunks);
 }
 
-interface SafeFetchOptions {
+export interface SafeFetchOptions {
   timeoutMs: number;
   maxBytes: number;
   dnsLookupFn: DnsLookupFn;
   fetchFn: FetchFn;
 }
 
-async function safeFetchBytes(
+export async function safeFetchBytes(
   rawUrl: string,
   init: RequestInit,
   opts: SafeFetchOptions,

@@ -10,7 +10,7 @@ import type {
 } from "@atrium/shared";
 import { validateCertificateChain } from "./certificate-chain";
 import { extractPdfSignatures } from "./pdf-byte-range";
-import { RevocationChecker } from "./revocation-checker";
+import { RevocationChecker, type DnsLookupFn, type FetchFn } from "./revocation-checker";
 import { verifySignatureTimestamp } from "./timestamp-verifier";
 import {
   ensurePkiCryptoEngine,
@@ -24,6 +24,8 @@ export interface ValidatePdfOptions {
   deadlineMs?: number;
   fileId?: string;
   revocationChecker?: RevocationChecker;
+  aiaFetchFn?: FetchFn;
+  aiaDnsLookupFn?: DnsLookupFn;
 }
 
 export interface ValidatePdfOutput {
@@ -241,6 +243,11 @@ export class SignatureValidatorService {
             embeddedCerts,
             trustedRoots,
             verificationDate,
+            {
+              remainingBudgetMs: Math.max(100, deadline - Date.now()),
+              fetchFn: opts?.aiaFetchFn,
+              dnsLookupFn: opts?.aiaDnsLookupFn,
+            },
           );
           commonName = chain.commonName;
           document = chain.document;
@@ -252,9 +259,10 @@ export class SignatureValidatorService {
           withinValidityWindow = chain.withinValidityWindow;
           chainValid = chain.chainValid;
 
-          // Opção 1: TSA é dispensado apenas para GOV_BR quando ausente (padrão assinador.iti.br)
-          const tsaDispensed = chain.origin === "GOV_BR" && tsaResult.status === "MISSING";
-          if (!tsaDispensed) {
+          // TSA é opcional/informativo quando ausente e o certificado está vigente
+          // (compatível com Assinador Serpro, validar.iti.gov.br e gov.br).
+          // Se o TSA estiver presente mas inválido/indisponível, mantém o erro.
+          if (tsaResult.status !== "MISSING") {
             errors.push(...tsaResult.errors);
           }
 
@@ -303,8 +311,7 @@ export class SignatureValidatorService {
       }
 
       const timestampOk =
-        timestampStatus === "VALID" ||
-        (origin === "GOV_BR" && timestampStatus === "MISSING");
+        timestampStatus === "VALID" || timestampStatus === "MISSING";
       const signatureValid =
         sig.byteRangeIntact &&
         cryptoValid &&
@@ -364,8 +371,8 @@ export class SignatureValidatorService {
         validSignatures,
         errorCode: null,
         summary: allHaveTsa
-          ? `Todas as ${totalSignatures} assinatura(s) validadas em modo estrito online (cadeia, revogação e TSA).`
-          : `Todas as ${totalSignatures} assinatura(s) validadas online (cadeia confiável e revogação verificadas; TSA dispensado para gov.br).`,
+          ? `Todas as ${totalSignatures} assinatura(s) validadas online (cadeia confiável, revogação e carimbo de tempo).`
+          : `Todas as ${totalSignatures} assinatura(s) validadas online (cadeia confiável e revogação verificadas).`,
         signers,
       });
     }
