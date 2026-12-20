@@ -34,15 +34,15 @@ export function DocumentRespondedEmail({
   return (
     <Html>
       <Head />
-      <Preview>{clientName} {action} {documentType}: {documentTitle}</Preview>
+      <Preview>{clientName} {action} {documentTitle} ({documentType})</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            Document Response
+            Resposta ao documento
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            {recipientName}, <strong>{clientName}</strong> has {action} the{" "}
-            {documentType} <strong>{documentTitle}</strong> on {projectName}.
+            {recipientName}, <strong>{clientName}</strong> {action}{" "}
+            <strong>{documentTitle}</strong> ({documentType}) em {projectName}.
           </Text>
           {reason && (
             <Text
@@ -69,13 +69,12 @@ export function DocumentRespondedEmail({
               marginTop: "16px",
             }}
           >
-            View Document
+            Ver documento
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            You are receiving this email because you are an admin on this
-            project.
+            Você está recebendo este e-mail porque é administrador neste projeto.
           </Text>
         </Container>
       </Body>

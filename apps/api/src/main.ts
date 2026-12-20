@@ -1,9 +1,7 @@
 import { existsSync, readFileSync } from "fs";
 import { resolve } from "path";
-import { initSentry } from "./instrument";
-import { publicUrlError } from "./common/helpers/public-url";
+import { publicUrlError } from "./core/utils/public-url";
 
-// Load root .env before NestJS bootstraps (Turbo runs from apps/api/)
 function loadEnv(filePath: string) {
   if (!existsSync(filePath)) return;
   for (const line of readFileSync(filePath, "utf-8").split("\n")) {
@@ -12,7 +10,7 @@ function loadEnv(filePath: string) {
     const eq = trimmed.indexOf("=");
     if (eq === -1) continue;
     const key = trimmed.slice(0, eq);
-    if (process.env[key] !== undefined) continue; // don't override existing
+    if (process.env[key] !== undefined) continue;
     let val = trimmed.slice(eq + 1);
     const quote = val[0];
     if (quote === '"' || quote === "'") {
@@ -20,18 +18,15 @@ function loadEnv(filePath: string) {
       if (endIdx !== -1) val = val.slice(1, endIdx);
       else val = val.slice(1);
     } else {
-      // Strip inline comments for unquoted values
       const hashIdx = val.indexOf(" #");
       if (hashIdx !== -1) val = val.slice(0, hashIdx).trim();
     }
     process.env[key] = val;
   }
 }
+
 loadEnv(resolve(process.cwd(), "../../.env"));
 loadEnv(resolve(process.cwd(), ".env"));
-
-// Initialize Sentry after env vars are loaded and before NestJS bootstrap
-initSentry();
 
 const required = ["DATABASE_URL", "BETTER_AUTH_SECRET"];
 for (const key of required) {
@@ -41,52 +36,36 @@ for (const key of required) {
   }
 }
 
-const urlError: string | null = publicUrlError();
+const urlError = publicUrlError();
 if (urlError) {
   console.error(`FATAL: ${urlError}`);
   process.exit(1);
 }
 
-// Auth secret validation
 const DEFAULT_SECRET = "change-me-in-production";
 const authSecret = process.env.BETTER_AUTH_SECRET!;
 const isProduction = process.env.NODE_ENV === "production";
 
 if (isProduction) {
   if (authSecret === DEFAULT_SECRET) {
-    console.error(
-      "FATAL: BETTER_AUTH_SECRET is set to the default value. " +
-        "You must change it before running in production.",
-    );
+    console.error("FATAL: BETTER_AUTH_SECRET is set to the default value.");
     process.exit(1);
   }
   if (authSecret.length < 32) {
-    console.error(
-      "FATAL: BETTER_AUTH_SECRET must be at least 32 characters in production. " +
-        `Current length: ${authSecret.length}`,
-    );
+    console.error("FATAL: BETTER_AUTH_SECRET must be at least 32 characters in production.");
     process.exit(1);
   }
-} else {
-  if (authSecret === DEFAULT_SECRET) {
-    console.warn(
-      "WARNING: BETTER_AUTH_SECRET is set to the default value. " +
-        "Change it before deploying to production.",
-    );
-  }
+} else if (authSecret === DEFAULT_SECRET) {
+  console.warn("WARNING: BETTER_AUTH_SECRET is set to the default value.");
 }
 
 import { NestFactory } from "@nestjs/core";
-import { AppModule } from "./app.module";
 import { ValidationPipe } from "@nestjs/common";
-import type { CorsOptionsDelegate } from "@nestjs/common/interfaces/external/cors-options.interface";
-import type { Request } from "express";
-import { isPublicOAuthPath } from "./common/helpers/public-oauth-cors";
 import { Logger } from "nestjs-pino";
 import cookieParser from "cookie-parser";
 import compression from "compression";
 import helmet from "helmet";
-import { shouldCompress } from "./common/helpers/http-cache";
+import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -95,13 +74,11 @@ async function bootstrap() {
   });
   app.useLogger(app.get(Logger));
 
-  // Trust reverse proxies (Cloud Run, Firebase Hosting, Caddy) so that
-  // req.protocol reflects the original HTTPS and cookies set correctly.
   const expressApp = app.getHttpAdapter().getInstance();
   expressApp.set("trust proxy", true);
 
   app.use(cookieParser());
-  app.use(compression({ filter: shouldCompress }));
+  app.use(compression());
 
   app.use(
     helmet({
@@ -122,22 +99,17 @@ async function bootstrap() {
     }),
   );
 
-  // CORS is decided per route. The public OAuth surface (dynamic client
-  // registration, the token endpoint and the discovery documents) must be
-  // reachable by browser-based MCP clients on any origin, so it answers with
-  // a wildcard and no credentials. Everything else stays first-party only:
-  // the single web origin, with credentials. Preflights are answered by this
-  // middleware before routing, which is why the decision lives here and not
-  // in the controllers.
-  const webOrigin: string = process.env.WEB_URL || "http://localhost:3000";
-  const corsDelegate: CorsOptionsDelegate<Request> = (req, callback) => {
-    if (isPublicOAuthPath(req.originalUrl || req.url || "")) {
-      callback(null, { origin: "*", credentials: false });
-      return;
-    }
-    callback(null, { origin: webOrigin, credentials: true });
-  };
-  app.enableCors(corsDelegate);
+  const webOrigin = (process.env.WEB_URL || "http://localhost:3000").replace(/\/+$/, "");
+  const extraOrigins = (process.env.TRUSTED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  const allowedOrigins = Array.from(new Set([webOrigin, ...extraOrigins]));
+
+  app.enableCors({
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
+    credentials: true,
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -147,19 +119,11 @@ async function bootstrap() {
     }),
   );
 
-  // OAuth discovery documents must live at the origin root, not under /api.
-  app.setGlobalPrefix("api", {
-    exclude: [
-      ".well-known/oauth-authorization-server",
-      ".well-known/oauth-authorization-server/api/auth",
-      ".well-known/oauth-protected-resource",
-      ".well-known/oauth-protected-resource/api/mcp",
-    ],
-  });
+  app.setGlobalPrefix("api");
 
   const port = process.env.PORT || 3001;
   await app.listen(port);
-  app.get(Logger).log(`Atrium API running on http://localhost:${port}`);
+  app.get(Logger).log(`Satyr API running on http://localhost:${port}`);
 }
 
 bootstrap();

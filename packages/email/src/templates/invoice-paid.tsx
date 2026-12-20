@@ -28,15 +28,15 @@ export function InvoicePaidEmail({
   return (
     <Html>
       <Head />
-      <Preview>Invoice {invoiceNumber} paid — {amount}</Preview>
+      <Preview>Fatura {invoiceNumber} paga — {amount}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            Payment Received
+            Pagamento recebido
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            {recipientName}, invoice {invoiceNumber} for {amount} on project{" "}
-            {projectName} has been paid.
+            {recipientName}, a fatura {invoiceNumber} no valor de {amount} do projeto{" "}
+            {projectName} foi paga.
           </Text>
           <Link
             href={dashboardUrl}
@@ -51,12 +51,12 @@ export function InvoicePaidEmail({
               marginTop: "16px",
             }}
           >
-            View Invoice
+            Ver fatura
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            This payment was processed via Stripe.
+            Este pagamento foi processado via Stripe.
           </Text>
         </Container>
       </Body>

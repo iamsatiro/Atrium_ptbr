@@ -28,14 +28,14 @@ export function InvoiceSentEmail({
   return (
     <Html>
       <Head />
-      <Preview>Invoice {invoiceNumber} for {amount}</Preview>
+      <Preview>Fatura {invoiceNumber} de {amount}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            Invoice {invoiceNumber}
+            Fatura {invoiceNumber}
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            {clientName}, invoice {invoiceNumber} for {amount} is due {dueDate}.
+            {clientName}, a fatura {invoiceNumber} no valor de {amount} tem vencimento {dueDate}.
           </Text>
           <Link
             href={portalUrl}
@@ -50,13 +50,12 @@ export function InvoiceSentEmail({
               marginTop: "16px",
             }}
           >
-            View Invoice
+            Ver fatura
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            You are receiving this email because you are a client on this
-            project.
+            Você está recebendo este e-mail porque é cliente neste projeto.
           </Text>
         </Container>
       </Body>

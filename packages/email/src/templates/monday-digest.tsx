@@ -56,33 +56,33 @@ export function MondayDigestEmail({
   return (
     <Html>
       <Head />
-      <Preview>Your week at {organizationName}</Preview>
+      <Preview>Sua semana em {organizationName}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
-          <Heading style={{ fontSize: "24px", marginBottom: "8px" }}>Your week at {organizationName}</Heading>
-          <Text style={{ ...muted, fontSize: "14px" }}>What&apos;s due and what changed since last week.</Text>
+          <Heading style={{ fontSize: "24px", marginBottom: "8px" }}>Sua semana em {organizationName}</Heading>
+          <Text style={{ ...muted, fontSize: "14px" }}>O que vence esta semana e o que mudou desde a semana passada.</Text>
 
           {tasks.length > 0 && (
             <Section>
               <Text style={heading2}>
-                <strong>Due this week</strong>
+                <strong>Vencem esta semana</strong>
               </Text>
               {tasks.map((t) => (
                 <Text key={`${t.projectName}-${t.title}`} style={item}>
                   {t.title} <span style={muted}>· {t.projectName} · </span>
                   <span style={{ ...muted, color: t.overdue ? "#b91c1c" : "#6b7280" }}>
-                    {t.overdue ? `overdue since ${t.due}` : `due ${t.due}`}
+                    {t.overdue ? `atrasada desde ${t.due}` : `vence em ${t.due}`}
                   </span>
                 </Text>
               ))}
-              {moreTasks > 0 && <Text style={muted}>and {moreTasks} more</Text>}
+              {moreTasks > 0 && <Text style={muted}>e mais {moreTasks}</Text>}
             </Section>
           )}
 
           {activity.length > 0 && (
             <Section>
               <Text style={heading2}>
-                <strong>Since last week</strong>
+                <strong>Desde a semana passada</strong>
               </Text>
               {activity.map((a) => (
                 <Text key={a.url + a.title} style={item}>
@@ -97,21 +97,21 @@ export function MondayDigestEmail({
                   )}
                 </Text>
               ))}
-              {moreActivity > 0 && <Text style={muted}>and {moreActivity} more in Atrium</Text>}
+              {moreActivity > 0 && <Text style={muted}>e mais {moreActivity} no Atrium</Text>}
             </Section>
           )}
 
           {overdueInvoices.length > 0 && (
             <Section>
               <Text style={heading2}>
-                <strong>Overdue invoices</strong>
+                <strong>Faturas vencidas</strong>
               </Text>
               {overdueInvoices.map((inv) => (
                 <Text key={inv.invoiceNumber} style={item}>
                   <Link href={inv.url} style={{ color: "#006b68" }}>
                     {inv.invoiceNumber}
                   </Link>{" "}
-                  <span style={muted}>· due {inv.due}</span>
+                  <span style={muted}>· venceu em {inv.due}</span>
                 </Text>
               ))}
             </Section>
@@ -128,11 +128,11 @@ export function MondayDigestEmail({
                     {f.name}
                   </Link>{" "}
                   <span style={{ ...muted, color: f.overdue ? "#b91c1c" : "#6b7280" }}>
-                    · {f.overdue ? `Overdue since ${f.due}` : `due ${f.due}`}
+                    · {f.overdue ? `Atrasado desde ${f.due}` : `vence em ${f.due}`}
                   </span>
                 </Text>
               ))}
-              {moreFollowUps > 0 && <Text style={muted}>and {moreFollowUps} more</Text>}
+              {moreFollowUps > 0 && <Text style={muted}>e mais {moreFollowUps}</Text>}
             </Section>
           )}
 
@@ -149,12 +149,12 @@ export function MondayDigestEmail({
               marginTop: "28px",
             }}
           >
-            Open Atrium
+            Abrir o Atrium
           </Link>
           <Text style={{ ...muted, marginTop: "32px" }}>
-            You get this on Mondays when something is due or changed.{" "}
+            Você recebe este resumo às segundas-feiras quando há algo com vencimento próximo ou novidades.{" "}
             <Link href={settingsUrl} style={{ color: "#6b7280" }}>
-              Turn off the Monday digest
+              Desativar o resumo de segunda-feira
             </Link>
             .
           </Text>

@@ -17,19 +17,19 @@ export interface TrialOfferProps {
   lifetimeLabel: string | null;
 }
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
+function plural(n: number, singular: string, pluralForm: string): string {
+  return `${n} ${n === 1 ? singular : pluralForm}`;
 }
 
-/** "So far Acme has 2 projects shared with clients, …", or null when there's nothing to say yet. */
+/** "Até agora, Acme tem 2 projetos compartilhados com clientes, …", or null when there's nothing to say yet. */
 export function activitySentence(organizationName: string, activity: TrialActivity): string | null {
   const parts: string[] = [];
-  if (activity.sharedProjects > 0) parts.push(`${plural(activity.sharedProjects, "project")} shared with clients`);
-  if (activity.clients > 0) parts.push(`${plural(activity.clients, "client")} in the portal`);
-  if (activity.updates > 0) parts.push(`${plural(activity.updates, "update")} posted`);
+  if (activity.sharedProjects > 0) parts.push(`${plural(activity.sharedProjects, "projeto compartilhado", "projetos compartilhados")} com clientes`);
+  if (activity.clients > 0) parts.push(`${plural(activity.clients, "cliente", "clientes")} no portal`);
+  if (activity.updates > 0) parts.push(`${plural(activity.updates, "atualização publicada", "atualizações publicadas")}`);
   if (parts.length === 0) return null;
-  const list: string = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-  return `So far ${organizationName} has ${list}.`;
+  const list: string = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} e ${parts[parts.length - 1]}`;
+  return `Até agora, ${organizationName} tem ${list}.`;
 }
 
 const BUTTON = {
@@ -55,12 +55,12 @@ export function OfferButtons({ proUrl, proLabel, lifetimeUrl, lifetimeLabel }: {
       </Link>
       {lifetimeUrl && (
         <Link href={lifetimeUrl} style={{ ...BUTTON, border: "1px solid #006b68", color: "#006b68" }}>
-          Get Lifetime
+          Adquirir Vitalício
         </Link>
       )}
       {lifetimeUrl && lifetimeLabel && (
         <Text style={{ fontSize: "13px", color: "#6b7280", marginTop: "8px" }}>
-          {`Lifetime is a one-time payment. ${lifetimeLabel}.`}
+          {`O plano Vitalício é um pagamento único. ${lifetimeLabel}.`}
         </Text>
       )}
     </>

@@ -33,24 +33,24 @@ export function DocumentReminderEmail({
   return (
     <Html>
       <Head />
-      <Preview>Reminder: {documentType} awaiting your response — {documentTitle}</Preview>
+      <Preview>Lembrete: {documentType} aguardando sua resposta — {documentTitle}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            {isApproval ? "Waiting for your approval" : "Document Reminder"}
+            {isApproval ? "Aguardando sua aprovação" : "Lembrete de documento"}
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            {clientName}, the {documentType}{" "}
-            <strong>{documentTitle}</strong> on {projectName} is still
-            awaiting your response.
+            {clientName}, o documento ({documentType}){" "}
+            <strong>{documentTitle}</strong> em {projectName} ainda
+            aguarda sua resposta.
           </Text>
           {expiresAt && (
             <Text style={{ fontSize: "14px", color: "#b91c1c" }}>
-              This document expires on {expiresAt}. Please respond before then.
+              Este documento expira em {expiresAt}. Por favor, responda antes dessa data.
             </Text>
           )}
           <Text style={{ fontSize: "14px", color: "#374151" }}>
-            Please review the document and provide your response.
+            Por favor, revise o documento e envie sua resposta.
           </Text>
           <Link
             href={portalUrl}
@@ -65,13 +65,12 @@ export function DocumentReminderEmail({
               marginTop: "16px",
             }}
           >
-            {isApproval ? "Review" : "View Document"}
+            {isApproval ? "Revisar" : "Ver documento"}
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            You are receiving this email because you are a client on this
-            project.
+            Você está recebendo este e-mail porque é cliente neste projeto.
           </Text>
         </Container>
       </Body>

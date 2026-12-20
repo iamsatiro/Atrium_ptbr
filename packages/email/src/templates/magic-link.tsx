@@ -19,14 +19,14 @@ export function MagicLinkEmail({ url, organizationName }: MagicLinkEmailProps) {
   return (
     <Html>
       <Head />
-      <Preview>Sign in to {organizationName ?? "Atrium"}</Preview>
+      <Preview>Entrar em {organizationName ?? "Atrium"}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            Sign in to {organizationName ?? "Atrium"}
+            Entrar em {organizationName ?? "Atrium"}
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            Click the link below to sign in. This link expires in 1 hour and works once.
+            Clique no link abaixo para entrar. Este link expira em 1 hora e só pode ser usado uma vez.
           </Text>
           <Link
             href={url}
@@ -41,12 +41,12 @@ export function MagicLinkEmail({ url, organizationName }: MagicLinkEmailProps) {
               marginTop: "16px",
             }}
           >
-            Sign In
+            Entrar
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            If you didn&apos;t request this email, you can safely ignore it.
+            Se você não solicitou este e-mail, pode ignorá-lo com segurança.
           </Text>
         </Container>
       </Body>

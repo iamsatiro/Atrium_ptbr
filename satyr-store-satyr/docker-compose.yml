@@ -1,0 +1,41 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: satyr-store-satyr_web_1
+      APP_PORT: 8080
+      PROXY_AUTH_ADD: "false"
+
+  db:
+    image: postgres:16-alpine
+    restart: on-failure
+    environment:
+      POSTGRES_USER: satyr
+      POSTGRES_PASSWORD: ${APP_PASSWORD}
+      POSTGRES_DB: satyr
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U satyr -d satyr"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    image: ghcr.io/iamsatiro/satyr:latest
+    restart: on-failure
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://satyr:${APP_PASSWORD}@satyr-store-satyr_db_1:5432/satyr?schema=public"
+      DIRECT_URL: "postgresql://satyr:${APP_PASSWORD}@satyr-store-satyr_db_1:5432/satyr?schema=public"
+      BETTER_AUTH_SECRET: "${APP_SEED}"
+      WEB_URL: "http://${DEVICE_DOMAIN_NAME}:8085"
+      TRUSTED_ORIGINS: "http://umbrel.local:8085,http://10.0.0.80:8085,http://100.98.119.28:8085"
+      SECURE_COOKIES: "false"
+      STORAGE_PROVIDER: "local"
+      UPLOAD_DIR: "/app/uploads"
+    volumes:
+      - ${APP_DATA_DIR}/data/uploads:/app/uploads

@@ -1,0 +1,28 @@
+manifestVersion: 1
+id: satyr-store-satyr
+category: utilities
+name: Satyr
+version: "1.0.0"
+tagline: "Gestão modular de projetos PSCIP / CBMSE, clientes e contratos"
+description: >-
+  Satyr é uma plataforma modular auto-hospedada para gestão técnica de projetos
+  de prevenção e combate a incêndio (PSCIP / CBMSE), cadastro de clientes (CRM)
+  e contratos (Financeiro). Inclui checklists automáticos por template
+  (Completo, Simplificado e Complementar), parâmetros técnicos, tramitação
+  CBMSE e gestão de arquivos categorizados com controle de assinatura.
+developer: "Satyr"
+website: "https://github.com/iamsatiro/Atrium_ptbr"
+dependencies: []
+repo: "https://github.com/iamsatiro/Atrium_ptbr"
+support: "https://github.com/iamsatiro/Atrium_ptbr/issues"
+port: 8085
+gallery: []
+icon: "https://raw.githubusercontent.com/iamsatiro/Atrium_ptbr/main/satyr-store-satyr/icon.svg"
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+releaseNotes: >-
+  Versão inicial do Satyr para umbrelOS com PostgreSQL 16 dedicado, arquitetura
+  modular (core, projetos, crm, financeiro) e ícone nativo.
+submitter: "Satyr"
+submission: "https://github.com/iamsatiro/Atrium_ptbr"

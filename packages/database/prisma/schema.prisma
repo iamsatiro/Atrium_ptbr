@@ -8,59 +8,36 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-// ─── Better Auth tables (managed by Better Auth CLI) ───
+// ─── Better Auth (core) ───
 
 model User {
-  id            String    @id
+  id            String   @id
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  twoFactorEnabled Boolean @default(false)
+  email         String   @unique
+  emailVerified Boolean  @default(false)
   image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  sessions           Session[]
-  accounts           Account[]
-  members            Member[]
-  projectClients     ProjectClient[]
-  documentResponses  DocumentResponse[]
-  documentVersions   DocumentVersion[]
-  tasksRequested     Task[]              @relation("TaskRequester")
-  tasksAssigned      Task[]              @relation("TaskAssignee")
-  timeEntries        TimeEntry[]
-  apiKeys            ApiKey[]
-  oauthClients       OauthClient[]
-  oauthRefreshTokens OauthRefreshToken[]
-  oauthAccessTokens  OauthAccessToken[]
-  oauthConsents      OauthConsent[]
-  mcpGrants          McpGrant[]
-  mcpPendingGrants   McpPendingGrant[]
-  twoFactors         TwoFactor[]
-  passkeys           Passkey[]
+  sessions Session[]
+  accounts Account[]
+  members  Member[]
 
   @@map("user")
 }
 
 model Session {
-  id        String   @id
-  expiresAt DateTime
-  token     String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  ipAddress String?
-  userAgent String?
-  userId    String
-
-  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String   @id
+  expiresAt            DateTime
+  token                String   @unique
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  ipAddress            String?
+  userAgent            String?
+  userId               String
   activeOrganizationId String?
-  /// "totp" | "backup_code" | "trusted_device" | "passkey", or null when no second factor was passed.
-  secondFactor         String?
-  /// When this session's passkey ceremony happened (passkey sign-in only). Proof for "confirm with your passkey".
-  passkeyVerifiedAt    DateTime?
 
-  oauthRefreshTokens OauthRefreshToken[]
-  oauthAccessTokens  OauthAccessToken[]
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("session")
@@ -99,72 +76,20 @@ model Verification {
   @@map("verification")
 }
 
-model TwoFactor {
-  id                      String    @id @default(cuid())
-  secret                  String
-  backupCodes             String
-  userId                  String    @unique
-  verified                Boolean   @default(true)
-  failedVerificationCount Int       @default(0)
-  lockedUntil             DateTime?
-  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([secret])
-  @@map("two_factor")
-}
-
-/// WebAuthn credentials (@better-auth/passkey). Written by the plugin through the raw adapter, so database hooks never fire for these rows.
-model Passkey {
-  id           String    @id
-  name         String?
-  publicKey    String
-  userId       String
-  credentialID String    @unique
-  counter      Int
-  deviceType   String
-  backedUp     Boolean
-  transports   String?
-  createdAt    DateTime?
-  aaguid       String?
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@map("passkey")
-}
-
 model Organization {
-  id                        String    @id
-  name                      String
-  slug                      String?   @unique
-  logo                      String?
-  customDomain              String?   @unique
-  createdAt                 DateTime  @default(now())
-  updatedAt                 DateTime  @updatedAt
-  metadata                  String?
-  setupCompleted            Boolean   @default(false)
-  // Set once the contacts boot backfill gave pending client invitations a contact.
-  inviteesBackfilledAt      DateTime?
-  // Version of the contacts boot backfill that last finished without failures; boots re-run it while this is below CONTACTS_BACKFILL_VERSION.
-  contactsBackfillVersion   Int       @default(0)
-  // Set while an API instance runs the contacts backfill for this workspace, so a second instance booting at the same time skips it. Stale after an hour (a crashed run).
-  contactsBackfillClaimedAt DateTime?
+  id        String   @id
+  name      String
+  slug      String?  @unique
+  logo      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  metadata  String?
 
-  members          Member[]
-  invitations      Invitation[]
-  systemSettings   SystemSettings?
-  subscription     Subscription?
-  planOffer        PlanOffer?
-  labels           Label[]
-  timeEntries      TimeEntry[]
-  apiKeys          ApiKey[]
-  mcpGrants        McpGrant[]
-  mcpPendingGrants McpPendingGrant[]
-  integrations     IntegrationDestination[]
-  contacts         Contact[]
-  companies        Company[]
-  leadSources      LeadSource[]
-  pursuitPipelines PursuitPipeline[]
-  pursuitStages    PursuitStage[]
+  members     Member[]
+  invitations Invitation[]
+  clients     Client[]
+  contracts   Contract[]
+  projects    Project[]
 
   @@map("organization")
 }
@@ -176,47 +101,24 @@ model Member {
   role           String
   createdAt      DateTime @default(now())
 
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  labels       MemberLabel[]
-  apiKeys      ApiKey[]
-  mcpGrants    McpGrant[]
-
-  hourlyRateCents Int?
-
-  // Owner/admin emails, each switchable in Account settings:
-  // Friday "send your clients an update" reminder, and the Monday to-do digest.
-  weeklyUpdateReminders Boolean   @default(true)
-  weeklyReminderSentAt  DateTime?
-  mondayDigest          Boolean   @default(true)
-  mondayDigestSentAt    DateTime?
-
-  // Last authenticated request in this workspace, written at most hourly. Lets
-  // owners see which clients are actually using the portal.
-  lastSeenAt DateTime?
-
-  // Dashboard cards this person has hidden. Stored as hidden (not shown) so new
-  // cards appear for everyone by default.
-  dashboardHidden String[] @default([])
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@index([userId])
-  // Session resolution and most services look a member up by (org, user).
   @@index([organizationId, userId])
   @@map("member")
 }
 
 model Invitation {
-  id             String    @id
+  id             String   @id
   organizationId String
   email          String
   role           String?
   status         String
   expiresAt      DateTime
   inviterId      String
-  createdAt      DateTime  @default(now())
-  // Set when the "you're still invited" nudge goes out, so it is sent once.
-  reminderSentAt DateTime?
+  createdAt      DateTime @default(now())
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -225,1321 +127,151 @@ model Invitation {
   @@map("invitation")
 }
 
-model ApiKey {
-  id             String    @id @default(cuid())
-  name           String
-  keyHash        String    @unique
-  keyPrefix      String
-  userId         String
-  organizationId String
-  /// The membership the key was issued under. Removing the member (by any
-  /// route, including Better Auth's own endpoints) deletes the key, and a user
-  /// who is later re-added gets a new member row, so old keys never revive.
-  memberId       String
-  lastUsedAt     DateTime?
-  revokedAt      DateTime?
-  createdAt      DateTime  @default(now())
+// ─── Domínio PSCIP / CBMSE ───
 
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+enum TemplateType {
+  COMPLETO
+  SIMPLIFICADO
+  COMPLEMENTAR
 
-  @@index([organizationId])
-  @@index([memberId])
-  @@map("api_key")
+  @@map("template_type")
 }
 
-// ─── OAuth provider (Better Auth @better-auth/mcp plugin) ───
-// Generated with the Better Auth CLI from the oauth-provider schema; table
-// names are Atrium's. Do not rename fields: the plugin reads and writes them.
-// The plugin's string-list fields are Json, not String[]: it tells an unset
-// list (null) from an empty one, and Prisma reads a NULL String[] back as [].
+enum FileCategory {
+  DOCUMENTOS
+  PRANCHAS
+  OFICIOS
+  PROJETO_ANTERIOR
 
-model OauthClient {
-  id                               String    @id
-  clientId                         String    @unique
-  clientSecret                     String?
-  clientDiscoveryId                String?
-  disabled                         Boolean?  @default(false)
-  skipConsent                      Boolean?
-  enableEndSession                 Boolean?
-  subjectType                      String?
-  scopes                           Json?
-  clientCredentialsScopes          Json?     @default("[]")
-  userId                           String?
-  createdAt                        DateTime?
-  updatedAt                        DateTime?
-  name                             String?
-  uri                              String?
-  icon                             String?
-  contacts                         Json?
-  tos                              String?
-  policy                           String?
-  softwareId                       String?
-  softwareVersion                  String?
-  softwareStatement                String?
-  redirectUris                     Json?
-  postLogoutRedirectUris           Json?
-  backchannelLogoutUri             String?
-  backchannelLogoutSessionRequired Boolean?
-  tokenEndpointAuthMethod          String?
-  applicationType                  String?
-  jwks                             String?
-  jwksUri                          String?
-  grantTypes                       Json?
-  responseTypes                    Json?
-  requirePKCE                      Boolean?
-  dpopBoundAccessTokens            Boolean?  @default(false)
-  referenceId                      String?
-  metadata                         Json?
-
-  user          User?                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  resources     OauthClientResource[]
-  refreshTokens OauthRefreshToken[]
-  accessTokens  OauthAccessToken[]
-  consents      OauthConsent[]
-
-  @@index([userId])
-  @@map("oauth_client")
+  @@map("file_category")
 }
 
-model OauthResource {
-  id                            String    @id
-  identifier                    String    @unique
-  name                          String
-  accessTokenTtl                Int?
-  refreshTokenTtl               Int?
-  signingAlgorithm              String?
-  signingKeyId                  String?
-  allowedScopes                 Json?
-  customClaims                  Json?
-  dpopBoundAccessTokensRequired Boolean?  @default(false)
-  disabled                      Boolean?  @default(false)
-  createdAt                     DateTime?
-  updatedAt                     DateTime?
-  policyVersion                 Int?      @default(1)
-  metadata                      Json?
+enum FileUploader {
+  INTERNO
+  CLIENTE
 
-  clients OauthClientResource[]
-
-  @@map("oauth_resource")
+  @@map("file_uploader")
 }
 
-model OauthClientResource {
-  id         String    @id
-  clientId   String
-  resourceId String
-  metadata   Json?
-  createdAt  DateTime?
+// ─── Módulo: CRM ───
 
-  client   OauthClient   @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
-  resource OauthResource @relation(fields: [resourceId], references: [identifier], onDelete: Cascade)
-
-  @@unique([clientId, resourceId])
-  @@index([clientId])
-  @@index([resourceId])
-  @@map("oauth_client_resource")
-}
-
-model OauthRefreshToken {
-  id                      String    @id
-  token                   String    @unique
-  clientId                String
-  sessionId               String?
-  userId                  String
-  referenceId             String?
-  authorizationCodeId     String?
-  resources               Json?
-  requestedUserInfoClaims Json?
-  expiresAt               DateTime
-  createdAt               DateTime
-  revoked                 DateTime?
-  rotatedAt               DateTime?
-  rotationReplayResponse  String?
-  rotationReplayExpiresAt DateTime?
-  authTime                DateTime?
-  confirmation            Json?
-  scopes                  Json?
-
-  client       OauthClient        @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
-  session      Session?           @relation(fields: [sessionId], references: [id], onDelete: SetNull)
-  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accessTokens OauthAccessToken[]
-
-  @@index([clientId])
-  @@index([sessionId])
-  @@index([userId])
-  @@index([authorizationCodeId])
-  @@map("oauth_refresh_token")
-}
-
-model OauthAccessToken {
-  id                      String    @id
-  token                   String    @unique
-  clientId                String
-  sessionId               String?
-  userId                  String?
-  referenceId             String?
-  authorizationCodeId     String?
-  resources               Json?
-  requestedUserInfoClaims Json?
-  refreshId               String?
-  expiresAt               DateTime
-  createdAt               DateTime
-  revoked                 DateTime?
-  confirmation            Json?
-  scopes                  Json?
-
-  client       OauthClient        @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
-  session      Session?           @relation(fields: [sessionId], references: [id], onDelete: SetNull)
-  user         User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshToken OauthRefreshToken? @relation(fields: [refreshId], references: [id], onDelete: Cascade)
-
-  @@index([clientId])
-  @@index([sessionId])
-  @@index([userId])
-  @@index([authorizationCodeId])
-  @@index([refreshId])
-  @@map("oauth_access_token")
-}
-
-model OauthConsent {
-  id                      String   @id
-  clientId                String
-  userId                  String?
-  referenceId             String?
-  resources               Json?
-  requestedUserInfoClaims Json?
-  scopes                  Json?
-  createdAt               DateTime
-  updatedAt               DateTime
-
-  client OauthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
-  user   User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([clientId])
-  @@index([userId])
-  @@map("oauth_consent")
-}
-
-/// Replay guard for private_key_jwt client assertions.
-model OauthClientAssertion {
-  id        String   @id
-  expiresAt DateTime
-
-  @@map("oauth_client_assertion")
-}
-
-/// Which workspace an OAuth client acts in for a given user. Chosen on the consent screen.
-model McpGrant {
+model Client {
   id             String   @id @default(cuid())
-  userId         String
-  clientId       String
   organizationId String
-  /// Same pinning as ApiKey.memberId.
-  memberId       String
+  tipo           String   @default("PJ")
+  nome           String
+  cnpj           String?
+  cep            String?
+  logradouro     String?
+  numero         String?
+  complemento    String?
+  bairro         String?
   createdAt      DateTime @default(now())
 
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  contracts    Contract[]
+  projects     Project[]
 
-  @@unique([userId, clientId])
   @@index([organizationId])
-  @@index([memberId])
-  @@map("mcp_grant")
+  @@index([cnpj])
+  @@map("client")
 }
 
-/// A workspace choice the consent screen has recorded but Better Auth has not
-/// yet confirmed. Promoted to an McpGrant only when /oauth2/consent succeeds,
-/// so abandoning the consent page leaves an existing connection untouched.
-model McpPendingGrant {
-  /// The `sig` of the signed authorization request the consent screen showed.
-  requestId      String
-  userId         String
-  clientId       String
+// ─── Módulo: Financeiro ───
+
+model Contract {
+  id             String   @id @default(cuid())
   organizationId String
-  expiresAt      DateTime
+  clientId       String
+  valor          Float
+  dataContrato   DateTime
+  status         String   @default("ATIVO")
   createdAt      DateTime @default(now())
 
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  projects     Project[]
 
-  @@id([requestId, userId])
-  @@index([userId])
   @@index([organizationId])
-  @@index([expiresAt])
-  @@map("mcp_pending_grant")
+  @@index([clientId])
+  @@map("contract")
 }
 
-// ─── Application tables ───
+// ─── Módulo: Projetos ───
 
 model Project {
-  id             String    @id @default(cuid())
-  name           String
-  description    String?
-  status         String    @default("not_started")
-  startDate      DateTime?
-  endDate        DateTime?
-  organizationId String
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  archivedAt     DateTime?
+  id                   String       @id @default(cuid())
+  organizationId       String
+  titulo               String
+  clientId             String
+  contractId           String?
+  templateType         TemplateType @default(COMPLETO)
+  internalStatus       String       @default("EM_ELABORACAO")
+  clientStatus         String       @default("EM_ANDAMENTO")
+  processoAnterior     String?
+  classificacao        String?
+  lotacao              Int?
+  pavimentos           Int?
+  altura               Float?
+  area                 Float?
+  cargaIncendio        Float?
+  servicosSelecionados Json         @default("[]")
+  datasCBMSE           Json         @default("{}")
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
 
-  hourlyRateCents Int?
-
-  files         File[]
-  clients       ProjectClient[]
-  updates       ProjectUpdate[]
-  tasks         Task[]
-  invoices      Invoice[]
-  notes         ProjectNote[]
-  documents     Document[]
-  activities    ActivityLog[]
-  labels        ProjectLabel[]
-  timeEntries   TimeEntry[]
-  contacts      ProjectContact[]
-  // Set while the project is a potential contract (unsigned work), and kept after it's won.
-  pursuit       ProjectPursuit?
-  pendingAccess PendingProjectAccess[]
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client          Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  contract        Contract?        @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  checklistGroups ChecklistGroup[]
+  files           ProjectFile[]
 
   @@index([organizationId])
-  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "project_name_trgm_idx")
+  @@index([clientId])
+  @@index([contractId])
   @@map("project")
 }
 
-model ProjectClient {
-  id        String   @id @default(cuid())
+model ChecklistGroup {
+  id        String @id @default(cuid())
   projectId String
-  userId    String
-  createdAt DateTime @default(now())
+  titulo    String
+  ordem     Int    @default(0)
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  items   ChecklistItem[]
 
-  @@unique([projectId, userId])
-  @@index([userId])
-  @@map("project_client")
+  @@index([projectId, ordem])
+  @@map("checklist_group")
 }
 
-enum FileType {
-  UPLOAD
-  LINK
+model ChecklistItem {
+  id        String  @id @default(cuid())
+  groupId   String
+  titulo    String
+  concluido Boolean @default(false)
+  ordem     Int     @default(0)
 
-  @@map("file_type")
+  group ChecklistGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, ordem])
+  @@map("checklist_item")
 }
 
-model File {
-  id             String   @id @default(cuid())
-  filename       String
-  type           FileType @default(UPLOAD)
-  storageKey     String?
-  mimeType       String?
-  sizeBytes      Int?
-  url            String?
-  description    String?
-  projectId      String
-  organizationId String
-  uploadedById   String
-  createdAt      DateTime @default(now())
-  // Made before a potential contract was won: hidden from clients until shared.
-  internal       Boolean  @default(false)
-  updatedAt      DateTime @default(now()) @updatedAt
-
-  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  updates          ProjectUpdate[]
-  documents        Document[]
-  signedDocuments  Document[]        @relation("SignedDocumentFile")
-  invoices         Invoice[]         @relation("UploadedInvoiceFile")
-  documentVersions DocumentVersion[]
-  labels           FileLabel[]
-
-  @@index([projectId])
-  @@index([organizationId])
-  @@map("file")
-}
-
-model ProjectUpdate {
-  id                 String   @id @default(cuid())
-  content            String
-  attachmentKey      String?  @map("image_key")
-  attachmentMimeType String?  @map("image_mime_type")
-  attachmentName     String?
-  fileId             String?
+model ProjectFile {
+  id                 String       @id @default(cuid())
   projectId          String
-  organizationId     String
-  authorId           String
-  createdAt          DateTime @default(now())
-  // Made before a potential contract was won: hidden from clients until shared.
-  internal           Boolean  @default(false)
-  updatedAt          DateTime @default(now()) @updatedAt
-  // Per-URL display preferences for link previews rendered inside this
-  // update's content. Shape: { [url: string]: { size?: "compact" | "full", hidden?: boolean } }
-  previewPrefs       Json?    @map("preview_prefs")
-
-  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  file     File?     @relation(fields: [fileId], references: [id])
-  comments Comment[]
-
-  @@index([projectId])
-  @@index([organizationId])
-  @@index([fileId])
-  @@map("project_update")
-}
-
-model Task {
-  id             String    @id @default(cuid())
-  title          String
-  description    String?
-  dueDate        DateTime?
-  status         String    @default("open") // "open" | "in_progress" | "done" | "cancelled"
-  requestedById  String?
-  assigneeId     String?
-  order          Int       @default(0)
-  type           String    @default("checkbox") // "checkbox" | "decision"
-  question       String?
-  closedAt       DateTime?
-  projectId      String
-  organizationId String
-  createdAt      DateTime  @default(now())
-  // Made before a potential contract was won: hidden from clients until shared.
-  internal       Boolean   @default(false)
-  updatedAt      DateTime  @updatedAt
-
-  project     Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  requester   User?            @relation("TaskRequester", fields: [requestedById], references: [id], onDelete: SetNull)
-  assignee    User?            @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  options     DecisionOption[]
-  votes       DecisionVote[]
-  comments    Comment[]
-  labels      TaskLabel[]
-  timeEntries TimeEntry[]
-
-  @@index([projectId])
-  @@index([organizationId])
-  @@index([projectId, status])
-  @@index([requestedById])
-  @@index([assigneeId])
-  @@index([organizationId, dueDate])
-  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "task_title_trgm_idx")
-  @@map("task")
-}
-
-model DecisionOption {
-  id     String @id @default(cuid())
-  taskId String
-  label  String
-  order  Int    @default(0)
-
-  task  Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  votes DecisionVote[]
-
-  @@index([taskId])
-  @@map("decision_option")
-}
-
-model DecisionVote {
-  id        String   @id @default(cuid())
-  optionId  String
-  taskId    String
-  userId    String
-  createdAt DateTime @default(now())
-
-  option DecisionOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
-  task   Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
-
-  @@unique([taskId, userId])
-  @@index([optionId])
-  @@map("decision_vote")
-}
-
-model Comment {
-  id             String   @id @default(cuid())
-  content        String
-  authorId       String
-  organizationId String
-  updateId       String?
-  taskId         String?
-  /// Written before a potential contract was won; staff only, even if its update or task is shared.
-  internal       Boolean  @default(false)
-  createdAt      DateTime @default(now())
-
-  update ProjectUpdate? @relation(fields: [updateId], references: [id], onDelete: Cascade)
-  task   Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
-
-  @@index([updateId])
-  @@index([taskId])
-  @@index([organizationId])
-  @@map("comment")
-}
-
-model Invoice {
-  id             String    @id @default(cuid())
-  invoiceNumber  String
-  status         String    @default("draft")
-  type           String    @default("itemized") // "itemized" | "uploaded"
-  dueDate        DateTime?
-  notes          String?
-  amount         Int? // Total in cents, used for uploaded invoices
-  uploadedFileId String?
-  projectId      String?
-  organizationId String
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-
-  // Stripe Connect payment tracking
-  stripeCheckoutSessionId String?
-  stripePaymentIntentId   String?
-  paidAt                  DateTime?
-  paidAmount              Int? // Amount actually paid (cents)
-
-  project      Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  uploadedFile File?             @relation("UploadedInvoiceFile", fields: [uploadedFileId], references: [id])
-  lineItems    InvoiceLineItem[]
-
-  @@unique([organizationId, invoiceNumber])
-  @@index([organizationId])
-  @@index([projectId])
-  @@index([organizationId, status])
-  @@index([status, dueDate])
-  @@index([organizationId, createdAt])
-  @@index([uploadedFileId])
-  @@map("invoice")
-}
-
-model InvoiceLineItem {
-  id          String @id @default(cuid())
-  description String
-  quantity    Int    @default(1)
-  unitPrice   Int // cents (1500 = $15.00)
-  invoiceId   String
-
-  invoice     Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  timeEntries TimeEntry[]
-
-  @@index([invoiceId])
-  @@map("invoice_line_item")
-}
-
-model ProjectNote {
-  id             String   @id @default(cuid())
-  content        String
-  projectId      String
-  organizationId String
-  authorId       String
-  createdAt      DateTime @default(now())
+  categoria          FileCategory @default(DOCUMENTOS)
+  nomeOriginal       String
+  caminhoArquivo     String
+  enviadoPor         FileUploader @default(INTERNO)
+  exigeAssinatura    Boolean      @default(false)
+  assinaturaValida   Boolean?
+  relatorioValidacao Json?
+  createdAt          DateTime     @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  @@index([projectId])
-  @@index([organizationId])
-  @@map("project_note")
-}
-
-model ClientProfile {
-  id             String  @id @default(cuid())
-  userId         String
-  organizationId String
-  company        String?
-  phone          String?
-  address        String?
-  website        String?
-  description    String?
-
-  @@unique([userId, organizationId])
-  @@index([organizationId])
-  @@map("client_profile")
-}
-
-model Branding {
-  id             String   @id @default(cuid())
-  organizationId String   @unique
-  logoUrl        String?
-  logoKey        String?
-  primaryColor   String   @default("#2563eb")
-  accentColor    String   @default("#f59e0b")
-  hideLogo       Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@map("branding")
-}
-
-model SystemSettings {
-  id             String       @id @default(cuid())
-  organizationId String       @unique
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  // Owners and admins of this workspace must have a second factor.
-  requireTwoFactor Boolean @default(false)
-
-  // Email settings
-  emailProvider String? // "resend" | "smtp" | null (disabled)
-  emailFrom     String? // sender address
-  resendApiKey  String? // encrypted
-  smtpHost      String?
-  smtpPort      Int?
-  smtpUser      String?
-  smtpPass      String? // encrypted
-  smtpSecure    Boolean @default(true) // legacy "Use TLS/SSL" checkbox, only read while smtpSecurity is null
-  smtpSecurity  String? // "tls" | "starttls" | "none"
-
-  // Payment settings
-  paymentInstructions String? // Displayed on invoices in the portal
-  paymentMethod       String? // "bank_transfer", "paypal", "stripe_link", "other"
-  paymentDetails      String? // Encrypted — bank account, PayPal email, etc.
-
-  // Stripe payments (direct keys or Connect)
-  stripeSecretKey        String? // encrypted — agency's own Stripe secret key (direct mode)
-  stripeWebhookSecret    String? // encrypted — auto-registered webhook signing secret
-  stripeConnectAccountId String? // Connected Stripe account ID (Connect mode)
-  stripeConnectEnabled   Boolean  @default(false) // true when payments are configured (either mode)
-  stripeConnectLivemode  Boolean  @default(false)
-  stripePaymentMethods   String[] @default([])
-
-  // File settings
-  maxFileSizeMb Int @default(50)
-
-  // Push notification settings
-  vapidPublicKey  String? // encrypted, auto-generated
-  vapidPrivateKey String? // encrypted, auto-generated
-
-  // Telemetry
-  telemetryEnabled Boolean? // null = not yet asked, true = opted in, false = opted out
-
-  // Owner dismissed the "running over plain HTTP" dashboard notice
-  plainHttpNoticeDismissed Boolean @default(false)
-
-  // General
-  setupCompleted Boolean @default(false)
-  timezone       String? // IANA name, e.g. "Australia/Sydney"; scheduled emails use it (UTC when unset)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@map("system_settings")
-}
-
-model ProjectStatus {
-  id             String   @id @default(cuid())
-  name           String
-  slug           String
-  order          Int
-  color          String   @default("#6b7280")
-  organizationId String
-  createdAt      DateTime @default(now())
-
-  @@unique([organizationId, name])
-  @@unique([organizationId, slug])
-  @@index([organizationId])
-  @@map("project_status")
-}
-
-// ─── Documents ───
-
-model Document {
-  id                   String    @id @default(cuid())
-  type                 String // "quote", "contract", "proposal", "nda", "other", "deliverable"
-  title                String
-  fileId               String
-  projectId            String
-  organizationId       String
-  uploadedById         String
-  status               String    @default("draft") // "draft", "pending", "accepted", "declined", "acknowledged", "signed", "voided", "expired"
-  requiresSignature    Boolean   @default(false)
-  requiresApproval     Boolean   @default(false)
-  signedFileId         String?
-  sentAt               DateTime?
-  voidedAt             DateTime?
-  voidedById           String?
-  voidReason           String?
-  expiresAt            DateTime?
-  reminderEnabled      Boolean   @default(false)
-  reminderIntervalDays Int       @default(3)
-  lastReminderAt       DateTime?
-  signingOrderEnabled  Boolean   @default(false)
-  options              String? // comma-separated choices for client selection
-  requestNote          String? // agency's message to the client for the current version (deliverables)
-  currentVersion       Int       @default(1)
-  createdAt            DateTime  @default(now())
-  // Made before a potential contract was won: hidden from clients until shared.
-  internal             Boolean   @default(false)
-  updatedAt            DateTime  @updatedAt
-
-  file            File                  @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  signedFile      File?                 @relation("SignedDocumentFile", fields: [signedFileId], references: [id])
-  project         Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  responses       DocumentResponse[]
-  signatureFields SignatureField[]
-  auditEvents     DocumentAuditEvent[]
-  accessTokens    DocumentAccessToken[]
-  versions        DocumentVersion[]
-
-  @@index([projectId])
-  @@index([organizationId])
-  @@index([status])
-  @@index([fileId])
-  @@index([signedFileId])
-  @@map("document")
-}
-
-model DocumentVersion {
-  id           String   @id @default(cuid())
-  documentId   String
-  fileId       String
-  version      Int
-  uploadedById String
-  note         String?
-  createdAt    DateTime @default(now())
-
-  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  file       File     @relation(fields: [fileId], references: [id])
-  uploadedBy User     @relation(fields: [uploadedById], references: [id])
-
-  @@index([documentId])
-  @@index([fileId])
-  @@map("document_version")
-}
-
-model DocumentResponse {
-  id                String    @id @default(cuid())
-  documentId        String
-  userId            String
-  action            String // "accepted", "declined", "acknowledged", "signed"
-  reason            String?
-  ipAddress         String?
-  userAgent         String?
-  signatureImageKey String? // storage key for raw signature PNG
-  signatureMethod   String? // "draw" or "type"
-  signedAt          DateTime? // explicit signing timestamp
-  fieldId           String? // which SignatureField was signed
-  textValue         String? // for text/date field values
-  createdAt         DateTime  @default(now())
-
-  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([documentId, userId, fieldId])
-  @@index([userId])
-  @@map("document_response")
-}
-
-model SignatureField {
-  id          String  @id @default(cuid())
-  documentId  String
-  pageNumber  Int // 0-indexed page
-  x           Float // normalized 0-1 (left edge)
-  y           Float // normalized 0-1 (top edge)
-  width       Float // normalized 0-1
-  height      Float // normalized 0-1
-  type        String  @default("signature") // "signature", "date", "initials", "text"
-  label       String?
-  required    Boolean @default(true)
-  signerOrder Int     @default(0) // 0 = any order, 1/2/3 = sequential
-  assignedTo  String? // specific userId
-
-  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-
-  @@index([documentId])
-  @@map("signature_field")
-}
-
-model DocumentAuditEvent {
-  id         String   @id @default(cuid())
-  documentId String
-  userId     String?
-  action     String // "created","sent","viewed","signed","accepted","declined","voided","expired","reminder_sent","downloaded"
-  ipAddress  String?
-  userAgent  String?
-  metadata   String? // JSON
-  createdAt  DateTime @default(now())
-
-  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-
-  @@index([documentId, createdAt])
-  @@map("document_audit_event")
-}
-
-model DocumentAccessToken {
-  id         String    @id @default(cuid())
-  documentId String
-  userId     String
-  token      String    @unique
-  expiresAt  DateTime
-  usedAt     DateTime?
-  revokedAt  DateTime?
-  createdAt  DateTime  @default(now())
-
-  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
-
-  @@index([token])
-  @@map("document_access_token")
-}
-
-// ─── Billing / Subscription tables ───
-
-model SubscriptionPlan {
-  id            String   @id @default(cuid())
-  name          String
-  slug          String   @unique
-  stripePriceId String?
-  priceMonthly  Int      @default(0) // cents
-  priceYearly   Int      @default(0) // cents
-  priceLifetime Int      @default(0) // cents
-  maxProjects   Int      @default(-1) // -1 = unlimited
-  maxStorageMb  Int      @default(-1)
-  maxMembers    Int      @default(-1)
-  maxClients    Int      @default(-1)
-  maxSeats      Int      @default(-1) // cap on total subscriptions for this plan
-  isRecurring   Boolean  @default(true)
-  features      String[] @default([])
-  description   String?
-  sortOrder     Int      @default(0)
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  subscriptions Subscription[]
-
-  @@map("subscription_plan")
-}
-
-model Subscription {
-  id                    String    @id @default(cuid())
-  organizationId        String    @unique
-  planId                String
-  stripeCustomerId      String?   @unique
-  stripeSubscriptionId  String?
-  stripePaymentIntentId String?
-  status                String    @default("active") // active, past_due, canceled, incomplete
-  currentPeriodStart    DateTime?
-  currentPeriodEnd      DateTime?
-  cancelAtPeriodEnd     Boolean   @default(false)
-  trialEndedAt          DateTime?
-  trialReminderSentAt   DateTime?
-  trialEndedEmailSentAt DateTime?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
-
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  plan         SubscriptionPlan @relation(fields: [planId], references: [id])
-
-  @@index([planId])
-  @@map("subscription")
-}
-
-/// When the hosted owner was offered a plan, and the signals that decide the next offer.
-model PlanOffer {
-  id              String    @id @default(cuid())
-  organizationId  String    @unique
-  /// First client invite sent from the dashboard (setup-wizard invites don't count).
-  clientInvitedAt DateTime?
-  /// UTC days the owner opened the dashboard, and the last one counted (YYYY-MM-DD).
-  activeDays      Int       @default(0)
-  lastActiveDay   String?
-  /// UTC day an offer was last shown, so at most one shows per day.
-  lastOfferDay    String?
-  earlyShownAt    DateTime?
-  /// "dismissed" or "checkout".
-  earlyOutcome    String?
-  usageShownAt    DateTime?
-  /// The trial-end or Free plan screen; nothing shows after it.
-  finalShownAt    DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  @@map("plan_offer")
-}
-
-model Notification {
-  id             String   @id @default(cuid())
-  userId         String
-  organizationId String
-  type           String // project_update, comment, task_created, etc.
-  title          String
-  message        String
-  link           String? // relative URL e.g. "/portal/projects/abc"
-  read           Boolean  @default(false)
-  createdAt      DateTime @default(now())
-
-  @@index([userId, organizationId, read])
-  @@index([userId, createdAt])
-  @@index([userId, organizationId, createdAt])
-  @@map("notification")
-}
-
-model PushSubscription {
-  id             String   @id @default(cuid())
-  userId         String
-  organizationId String
-  endpoint       String
-  p256dh         String
-  auth           String
-  createdAt      DateTime @default(now())
-
-  @@unique([userId, endpoint])
-  @@index([userId, organizationId])
-  @@map("push_subscription")
-}
-
-model ActivityLog {
-  id             String   @id @default(cuid())
-  type           String // "document_response" | "decision_vote" | "decision_closed"
-  action         String
-  actorId        String
-  targetId       String
-  targetTitle    String
-  detail         String?
-  projectId      String
-  organizationId String
-  createdAt      DateTime @default(now())
-  // Made before a potential contract was won: hidden from clients until shared.
-  internal       Boolean  @default(false)
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@index([projectId, createdAt])
-  @@index([organizationId])
-  @@map("activity_log")
-}
-
-// ─── Labels ───
-
-model Label {
-  id             String   @id @default(cuid())
-  name           String
-  color          String   @default("#6b7280")
-  organizationId String
-  createdAt      DateTime @default(now())
-
-  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  projectLabels ProjectLabel[]
-  taskLabels    TaskLabel[]
-  fileLabels    FileLabel[]
-  memberLabels  MemberLabel[]
-  contactLabels ContactLabel[]
-
-  @@unique([organizationId, name])
-  @@index([organizationId])
-  @@map("label")
-}
-
-model ProjectLabel {
-  id        String   @id @default(cuid())
-  projectId String
-  labelId   String
-  createdAt DateTime @default(now())
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  label   Label   @relation(fields: [labelId], references: [id], onDelete: Cascade)
-
-  @@unique([projectId, labelId])
-  @@index([labelId])
-  @@map("project_label")
-}
-
-model TaskLabel {
-  id        String   @id @default(cuid())
-  taskId    String
-  labelId   String
-  createdAt DateTime @default(now())
-
-  task  Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
-  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
-
-  @@unique([taskId, labelId])
-  @@index([labelId])
-  @@map("task_label")
-}
-
-model FileLabel {
-  id        String   @id @default(cuid())
-  fileId    String
-  labelId   String
-  createdAt DateTime @default(now())
-
-  file  File  @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  label Label @relation(fields: [labelId], references: [id], onDelete: Cascade)
-
-  @@unique([fileId, labelId])
-  @@index([labelId])
-  @@map("file_label")
-}
-
-model MemberLabel {
-  id        String   @id @default(cuid())
-  memberId  String
-  labelId   String
-  createdAt DateTime @default(now())
-
-  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  label  Label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
-
-  @@unique([memberId, labelId])
-  @@index([labelId])
-  @@map("member_label")
-}
-
-// ─── Contacts (light CRM) ───
-
-model Company {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  website        String?
-  notes          String?
-  annualRevenue  Int? // whole units of currency
-  employeeCount  Int?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  contacts     Contact[]
-  pursuits     ProjectPursuit[]
-
-  @@unique([organizationId, name])
-  @@index([organizationId])
-  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "company_name_trgm_idx")
-  @@map("company")
-}
-
-model LeadSource {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  createdAt      DateTime @default(now())
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  contacts     Contact[]
-
-  @@unique([organizationId, name])
-  @@index([organizationId])
-  @@map("lead_source")
-}
-
-model Contact {
-  id                 String    @id @default(cuid())
-  organizationId     String
-  name               String // display name: "firstName lastName"
-  firstName          String?
-  lastName           String?
-  jobTitle           String?
-  department         String?
-  email              String? // stored lowercased and trimmed
-  phone              String? // mirror of phones[0].number, kept by the service
-  phones             Json      @default("[]") // [{ label, number }]
-  socialLinks        Json      @default("[]") // [url]
-  rating             String? // "hot" | "warm" | "cold"
-  website            String?
-  address            String?
-  description        String? // "About"; null = never set (legacy profile import may fill it), "" = cleared
-  status             String    @default("lead") // "lead" | "client" | "past_client"
-  companyId          String?
-  userId             String? // portal login in this org; plain string, no FK to User
-  leadSourceId       String?
-  referredById       String?
-  followUpAt         DateTime?
-  followUpEveryDays  Int? // null = one-off
-  followUpOwnerId    String? // userId of who set it; receives the reminder
-  followUpNotifiedAt DateTime?
-  profileImportedAt  DateTime? // set once ClientProfile data was copied in by the boot backfill
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  company      Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  leadSource   LeadSource?      @relation(fields: [leadSourceId], references: [id], onDelete: SetNull)
-  referredBy   Contact?         @relation("ContactReferrals", fields: [referredById], references: [id], onDelete: SetNull)
-  referrals    Contact[]        @relation("ContactReferrals")
-  notes        ContactNote[]
-  events       ContactEvent[]
-  labels       ContactLabel[]
-  projects     ProjectContact[]
-
-  @@unique([organizationId, email])
-  @@unique([organizationId, userId])
-  @@index([organizationId, followUpAt])
-  @@index([companyId])
-  @@index([leadSourceId])
-  @@index([referredById])
-  @@index([organizationId, name])
-  @@index([followUpAt])
-  @@index([userId])
-  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "contact_name_trgm_idx")
-  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "contact_email_trgm_idx")
-  @@map("contact")
-}
-
-model ContactNote {
-  id             String   @id @default(cuid())
-  contactId      String
-  organizationId String
-  authorId       String
-  content        String
-  createdAt      DateTime @default(now())
-
-  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
-
-  @@index([contactId, createdAt])
-  @@index([organizationId])
-  @@map("contact_note")
-}
-
-model ContactEvent {
-  id             String   @id @default(cuid())
-  contactId      String
-  organizationId String
-  type           String // contact_created | invoice_paid | project_linked | portal_invited | portal_joined
-  detail         String
-  refId          String? // invoice or project id
-  createdAt      DateTime @default(now())
-
-  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
-
-  @@index([contactId, createdAt])
-  @@index([organizationId])
-  @@map("contact_event")
-}
-
-model ContactLabel {
-  id        String   @id @default(cuid())
-  contactId String
-  labelId   String
-  createdAt DateTime @default(now())
-
-  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  label   Label   @relation(fields: [labelId], references: [id], onDelete: Cascade)
-
-  @@unique([contactId, labelId])
-  @@index([labelId])
-  @@map("contact_label")
-}
-
-model ProjectContact {
-  id        String    @id @default(cuid())
-  projectId String
-  contactId String
-  createdAt DateTime  @default(now())
-  // Set when the client is taken off the project or leaves the workspace. The link stays so
-  // invoices paid until then still count toward the contact; later ones don't.
-  endedAt   DateTime?
-
-  project Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  contact Contact             @relation(fields: [contactId], references: [id], onDelete: Cascade)
-  gaps    ProjectContactGap[]
-
-  @@unique([projectId, contactId])
-  @@index([contactId])
-  @@map("project_contact")
-}
-
-/// When a link that had ended is reopened, the time it was ended is kept here; invoices paid
-/// strictly inside a gap don't count toward the contact.
-model ProjectContactGap {
-  id               String   @id @default(cuid())
-  projectContactId String
-  startedAt        DateTime
-  endedAt          DateTime
-
-  projectContact ProjectContact @relation(fields: [projectContactId], references: [id], onDelete: Cascade)
-
-  @@index([projectContactId])
-  @@map("project_contact_gap")
-}
-
-// ─── Time Tracking ───
-
-model TimeEntry {
-  id                String           @id @default(cuid())
-  organizationId    String
-  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  projectId         String
-  project           Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  taskId            String?
-  task              Task?            @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  userId            String
-  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  description       String?          @db.VarChar(1000)
-  startedAt         DateTime
-  endedAt           DateTime?
-  durationSec       Int?
-  billable          Boolean          @default(true)
-  hourlyRateCents   Int?
-  invoiceLineItemId String?
-  invoiceLineItem   InvoiceLineItem? @relation(fields: [invoiceLineItemId], references: [id], onDelete: SetNull)
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  // Partial unique index "time_entry_one_running_per_user" on
-  // ("organizationId", "userId") WHERE "endedAt" IS NULL is applied
-  // out-of-band by packages/database/scripts/migrate-time-entry-running-unique.ts
-  // (Prisma 6 does not yet support `where:` on `@@unique`).
-
-  @@index([organizationId, userId, startedAt])
-  @@index([projectId, startedAt])
-  @@index([taskId])
-  @@index([invoiceLineItemId])
-  @@index([organizationId, startedAt])
-  @@map("time_entry")
-}
-
-// ─── Integrations (Slack, Discord, outbound webhooks) ───
-
-model IntegrationDestination {
-  id                  String   @id @default(cuid())
-  organizationId      String
-  type                String // "slack" | "discord" | "webhook"
-  name                String
-  url                 String // encrypted
-  secret              String? // webhook only, encrypted HMAC signing secret
-  events              String[]
-  projectIds          String[] @default([]) // empty = every project
-  enabled             Boolean  @default(true)
-  disabledReason      String?
-  consecutiveFailures Int      @default(0)
-  createdById         String
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  deliveries   IntegrationDelivery[]
-
-  @@index([organizationId])
-  @@map("integration_destination")
-}
-
-model IntegrationDelivery {
-  id             String    @id @default(cuid())
-  destinationId  String
-  event          String
-  payload        Json
-  status         String    @default("pending") // "pending" | "success" | "failed"
-  attempts       Int       @default(0)
-  nextAttemptAt  DateTime?
-  lastStatusCode Int?
-  lastError      String?
-  createdAt      DateTime  @default(now())
-  deliveredAt    DateTime?
-
-  destination IntegrationDestination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
-
-  @@index([status, nextAttemptAt])
-  @@index([destinationId, createdAt])
-  @@map("integration_delivery")
-}
-
-// A project that isn't signed yet ("potential contract"). outcome: "open" | "won" | "lost".
-// stage: a PursuitStage slug in the contract's pipeline. pipelineId null = the workspace's first pipeline.
-model ProjectPursuit {
-  projectId          String    @id
-  organizationId     String
-  pipelineId         String?
-  stage              String    @default("found")
-  outcome            String    @default("open")
-  lostReason         String?
-  valueCents         Int?
-  closeDate          DateTime?
-  nextStep           String?
-  nextStepAt         DateTime?
-  isBid              Boolean   @default(false)
-  solicitationNumber String?
-  questionsDueAt     DateTime?
-  sourceUrl          String?
-  companyId          String?
-  wonAt              DateTime?
-  // Cost: typed directly, or worked out from tracked time × laborRateCents plus cost lines.
-  costCents          Int?
-  laborRateCents     Int?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-
-  project   Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  company   Company?              @relation(fields: [companyId], references: [id], onDelete: SetNull)
-  pipeline  PursuitPipeline?      @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
-  events    ProjectPursuitEvent[]
-  costLines ProjectCostLine[]
-
-  @@index([organizationId, outcome])
-  @@index([pipelineId])
-  @@map("project_pursuit")
-}
-
-// A workspace's sales pipeline for potential contracts. The first by `order` is where new contracts go.
-model PursuitPipeline {
-  id             String   @id @default(cuid())
-  organizationId String
-  name           String
-  order          Int
-  createdAt      DateTime @default(now())
-
-  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  stages       PursuitStage[]
-  pursuits     ProjectPursuit[]
-
-  @@unique([organizationId, name])
-  @@index([organizationId])
-  @@map("pursuit_pipeline")
-}
-
-// A step a potential contract moves through, in one pipeline. The slug never changes.
-model PursuitStage {
-  id             String   @id @default(cuid())
-  organizationId String
-  pipelineId     String
-  name           String
-  slug           String
-  order          Int
-  createdAt      DateTime @default(now())
-
-  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  pipeline     PursuitPipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
-
-  @@unique([pipelineId, slug])
-  @@unique([pipelineId, name])
-  @@index([organizationId])
-  @@map("pursuit_stage")
-}
-
-model ProjectPursuitEvent {
-  id        String   @id @default(cuid())
-  projectId String
-  text      String
-  createdAt DateTime @default(now())
-
-  pursuit ProjectPursuit @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
-
-  @@index([projectId, createdAt])
-  @@map("project_pursuit_event")
-}
-
-// A cost on a potential contract (materials, a subcontractor...). Labor from tracked time is separate.
-model ProjectCostLine {
-  id          String   @id @default(cuid())
-  projectId   String
-  label       String   @db.VarChar(100)
-  amountCents Int
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
-
-  pursuit ProjectPursuit @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
-
-  @@index([projectId, sortOrder])
-  @@map("project_cost_line")
-}
-
-// Portal access promised when a potential contract was won and its contact invited.
-// Applied when that email accepts an invite to the workspace.
-model PendingProjectAccess {
-  id             String   @id @default(cuid())
-  organizationId String
-  projectId      String
-  email          String
-  createdAt      DateTime @default(now())
-
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  @@unique([projectId, email])
-  @@index([organizationId, email])
-  @@map("pending_project_access")
+  @@index([projectId, categoria])
+  @@map("project_file")
 }

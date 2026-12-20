@@ -28,8 +28,8 @@ export function InvitationEmail({
   reminder = false,
 }: InvitationEmailProps) {
   const heading: string = reminder
-    ? `Your invitation to ${organizationName} is waiting`
-    : `You're invited to ${organizationName}`;
+    ? `Seu convite para ${organizationName} está aguardando`
+    : `Você foi convidado para ${organizationName}`;
   return (
     <Html>
       <Head />
@@ -41,10 +41,10 @@ export function InvitationEmail({
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
             {inviterName
-              ? `${inviterName} has invited you to join`
-              : "You have been invited to join"}{" "}
-            {organizationName}&apos;s client portal. Click below to accept the
-            invitation and access your projects.
+              ? `${inviterName} convidou você para acessar`
+              : "Você foi convidado para acessar"}{" "}
+            o portal do cliente de {organizationName}. Clique abaixo para aceitar o
+            convite e acessar seus projetos.
           </Text>
           <Link
             href={inviteUrl}
@@ -59,18 +59,17 @@ export function InvitationEmail({
               marginTop: "16px",
             }}
           >
-            Accept Invitation
+            Aceitar convite
           </Link>
           {expiresOn && (
             <Text style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}>
-              This invitation expires on {expiresOn}.
+              Este convite expira em {expiresOn}.
             </Text>
           )}
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            If you didn&apos;t expect this invitation, you can safely ignore
-            this email.
+            Se você não esperava este convite, pode ignorar este e-mail com segurança.
           </Text>
         </Container>
       </Body>

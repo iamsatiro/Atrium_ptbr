@@ -25,7 +25,6 @@ function loadEnv(filePath: string) {
 async function main() {
   const envPath = join(root, ".env");
 
-  // Copy .env.example if .env doesn't exist
   if (!existsSync(envPath)) {
     const { copyFileSync } = await import("fs");
     copyFileSync(join(root, ".env.example"), envPath);
@@ -34,12 +33,10 @@ async function main() {
 
   loadEnv(envPath);
 
-  // Start PostgreSQL if docker is available
   try {
     await $`docker compose -f docker-compose.dev.yml up -d`.cwd(root).quiet();
     console.log("PostgreSQL container started");
 
-    // Wait for Postgres to accept connections
     for (let i = 0; i < 30; i++) {
       try {
         await $`docker compose -f docker-compose.dev.yml exec -T postgres pg_isready -U atrium`.cwd(root).quiet();
@@ -53,23 +50,14 @@ async function main() {
     console.warn("Warning: Docker not available — make sure PostgreSQL is running manually");
   }
 
-  // Generate Prisma client and push schema
-  // Always run generate — bun hoists to node_modules/.bun/ so checking existence is unreliable
   console.log("Generating Prisma client...");
   await $`bunx prisma generate`.cwd(dbDir).quiet();
 
   console.log("Syncing database schema...");
   try {
-    // pg_trgm must exist before the push: the schema's search indexes use gin_trgm_ops.
     await $`bun run ./scripts/ensure-extensions.ts`.cwd(dbDir);
   } catch {
-    console.warn("Warning: Could not create the pg_trgm extension — the schema push will fail");
-  }
-  try {
-    // Old MCP OAuth tables (Better Auth <1.7) clash with the new ones.
-    await $`bun run ./scripts/drop-legacy-oauth-tables.ts`.cwd(dbDir);
-  } catch {
-    console.warn("Warning: Could not remove the old MCP OAuth tables — the schema push may fail");
+    console.warn("Warning: Could not ensure pg_trgm extension");
   }
   try {
     await $`bunx prisma db push --skip-generate`.cwd(dbDir).quiet();
@@ -77,13 +65,6 @@ async function main() {
     console.warn("Warning: Could not push database schema — the API may fail to start");
   }
 
-  try {
-    await $`bun run ./scripts/migrate-time-entry-running-unique.ts`.cwd(dbDir).quiet();
-  } catch (err) {
-    console.warn("Warning: Could not apply time_entry running unique index:", err);
-  }
-
-  // Run turbo dev
   const turbo = Bun.spawn(["bunx", "turbo", "run", "dev"], {
     cwd: root,
     stdio: ["inherit", "inherit", "inherit"],

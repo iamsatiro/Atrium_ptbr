@@ -35,22 +35,22 @@ export function DocumentUploadedEmail({
       <Head />
       <Preview>
         {isApproval
-          ? `${documentTitle} needs your approval`
-          : `New ${documentType} on ${projectName}: ${documentTitle}`}
+          ? `${documentTitle} precisa da sua aprovação`
+          : `Novo documento em ${projectName}: ${documentTitle}`}
       </Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            {isApproval ? "Ready for your review" : "New Document Available"}
+            {isApproval ? "Pronto para sua revisão" : "Novo documento disponível"}
           </Heading>
           {isApproval ? (
             <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-              {clientName}, <strong>{documentTitle}</strong> on {projectName} is
-              ready for you to approve or request changes.
+              {clientName}, <strong>{documentTitle}</strong> em {projectName} está
+              pronto para você aprovar ou solicitar alterações.
             </Text>
           ) : (
             <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-              {clientName}, a new {documentType} has been added to{" "}
+              {clientName}, um novo arquivo ({documentType}) foi adicionado a{" "}
               {projectName}: <strong>{documentTitle}</strong>
             </Text>
           )}
@@ -68,7 +68,7 @@ export function DocumentUploadedEmail({
           )}
           {!isApproval && (
             <Text style={{ fontSize: "14px", color: "#374151" }}>
-              Please review the document and provide your response.
+              Por favor, revise o documento e envie sua resposta.
             </Text>
           )}
           <Link
@@ -84,13 +84,12 @@ export function DocumentUploadedEmail({
               marginTop: "16px",
             }}
           >
-            {isApproval ? "Review" : "View Document"}
+            {isApproval ? "Revisar" : "Ver documento"}
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            You are receiving this email because you are a client on this
-            project.
+            Você está recebendo este e-mail porque é cliente neste projeto.
           </Text>
         </Container>
       </Body>

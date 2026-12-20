@@ -28,19 +28,19 @@ export function DocumentSigningTurnEmail({
   return (
     <Html>
       <Head />
-      <Preview>Your turn to sign: {documentTitle}</Preview>
+      <Preview>Sua vez de assinar: {documentTitle}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            It's Your Turn to Sign
+            É a sua vez de assinar
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            {clientName}, the {documentType}{" "}
-            <strong>{documentTitle}</strong> on {projectName} is ready for
-            your signature. Previous signers have completed their fields.
+            {clientName}, o documento ({documentType}){" "}
+            <strong>{documentTitle}</strong> em {projectName} está pronto para
+            a sua assinatura. Os signatários anteriores já preencheram os campos deles.
           </Text>
           <Text style={{ fontSize: "14px", color: "#374151" }}>
-            Please review and sign the document at your earliest convenience.
+            Por favor, revise e assine o documento assim que possível.
           </Text>
           <Link
             href={portalUrl}
@@ -55,13 +55,12 @@ export function DocumentSigningTurnEmail({
               marginTop: "16px",
             }}
           >
-            Sign Document
+            Assinar documento
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            You are receiving this email because you are a client on this
-            project.
+            Você está recebendo este e-mail porque é cliente neste projeto.
           </Text>
         </Container>
       </Body>

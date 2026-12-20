@@ -22,7 +22,7 @@ export function SecurityAlertEmail({ heading, paragraphs }: SecurityAlertEmailPr
             </Text>
           ))}
           <Text style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}>
-            If this wasn&apos;t you, reset your password and contact your workspace owner.
+            Se não foi você, redefina sua senha e entre em contato com o proprietário do workspace.
           </Text>
         </Container>
       </Body>

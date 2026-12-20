@@ -2,32 +2,31 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-atrium}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-atrium}
-      POSTGRES_DB: ${POSTGRES_DB:-atrium}
+      POSTGRES_USER: ${POSTGRES_USER:-satyr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-satyr}
+      POSTGRES_DB: ${POSTGRES_DB:-satyr}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-atrium}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-satyr} -d ${POSTGRES_DB:-satyr}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  atrium:
-    image: vibralabs/atrium:latest
-    # Behind a tunnel or HTTPS proxy on the same machine, use "127.0.0.1:8080:8080"
-    # so Atrium isn't reachable directly over plain HTTP (Docker bypasses ufw).
+  satyr:
+    build:
+      context: .
+      dockerfile: docker/unified.Dockerfile
     ports:
-      - "8080:8080"
+      - "${SATYR_PORT:-8085}:8080"
     environment:
-      DATABASE_URL: "postgresql://${POSTGRES_USER:-atrium}:${POSTGRES_PASSWORD:-atrium}@postgres:5432/${POSTGRES_DB:-atrium}"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-satyr}:${POSTGRES_PASSWORD:-satyr}@postgres:5432/${POSTGRES_DB:-satyr}?schema=public"
+      DIRECT_URL: "postgresql://${POSTGRES_USER:-satyr}:${POSTGRES_PASSWORD:-satyr}@postgres:5432/${POSTGRES_DB:-satyr}?schema=public"
       BETTER_AUTH_SECRET: "${BETTER_AUTH_SECRET:-change-me-to-a-random-string-at-least-32-chars}"
-      # The public URL users open Atrium at. Required: sign-in breaks without it
-      # behind any domain or reverse proxy (Coolify, Cloudflare, Nginx, ...).
-      WEB_URL: "${WEB_URL:-http://localhost:8080}"
-      # Include the scheme. An http:// URL turns off Secure cookies so plain-HTTP
-      # sign-in works; the owner sees a notice that logins are unencrypted.
-      # A reverse proxy with HTTPS is strongly recommended.
+      WEB_URL: "${WEB_URL:-http://localhost:8085}"
+      TRUSTED_ORIGINS: "${TRUSTED_ORIGINS:-}"
+      STORAGE_PROVIDER: "local"
+      UPLOAD_DIR: "/app/uploads"
     volumes:
       - uploads:/app/uploads
     depends_on:

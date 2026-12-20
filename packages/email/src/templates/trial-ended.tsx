@@ -15,10 +15,10 @@ interface TrialEndedEmailProps extends TrialOfferProps {
 }
 
 const SWITCHED_OFF = [
-  "Your custom domain no longer serves the portal",
-  "Signature documents can't be sent",
-  "Clients can't pay invoices online",
-  "The portal shows \"Powered by Atrium\"",
+  "Seu domínio personalizado não exibe mais o portal",
+  "Não é possível enviar documentos para assinatura",
+  "Clientes não podem pagar faturas online",
+  "O portal exibe \"Desenvolvido com Atrium\"",
 ];
 
 export function TrialEndedEmail({
@@ -31,15 +31,15 @@ export function TrialEndedEmail({
   return (
     <Html>
       <Head />
-      <Preview>Your Atrium Pro trial has ended</Preview>
+      <Preview>Seu período de teste do Atrium Pro terminou</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            Your Pro trial has ended
+            Seu período de teste Pro terminou
           </Heading>
           {activityLine && <Text style={{ fontSize: "16px", lineHeight: "24px" }}>{activityLine}</Text>}
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            <strong>{organizationName}</strong> is now on the Free plan. Here is what changed:
+            <strong>{organizationName}</strong> agora está no plano Gratuito. Veja o que mudou:
           </Text>
           {SWITCHED_OFF.map((item) => (
             <Text key={item} style={{ fontSize: "15px", lineHeight: "20px", margin: "4px 0 4px 12px" }}>
@@ -47,11 +47,11 @@ export function TrialEndedEmail({
             </Text>
           ))}
           <Text style={{ fontSize: "14px", color: "#374151", marginTop: "16px" }}>
-            Nothing was deleted. Upgrade and everything, including your custom domain, comes back right away.
+            Nada foi excluído. Faça o upgrade e tudo — incluindo seu domínio personalizado — volta imediatamente.
           </Text>
-          <OfferButtons proUrl={proUrl} proLabel="Upgrade to Pro" lifetimeUrl={lifetimeUrl} lifetimeLabel={lifetimeLabel} />
+          <OfferButtons proUrl={proUrl} proLabel="Fazer upgrade para o Pro" lifetimeUrl={lifetimeUrl} lifetimeLabel={lifetimeLabel} />
           <Text style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}>
-            You are receiving this email because you own an Atrium workspace.
+            Você está recebendo este e-mail porque é proprietário de um workspace no Atrium.
           </Text>
         </Container>
       </Body>

@@ -1,49 +1,4 @@
-/** How Atrium secures the connection to an SMTP server. */
-export const SMTP_SECURITY = {
-  TLS: "tls",
-  STARTTLS: "starttls",
-  NONE: "none",
-} as const;
-
-export type SmtpSecurity = (typeof SMTP_SECURITY)[keyof typeof SMTP_SECURITY];
-
-export const SMTP_SECURITY_VALUES: SmtpSecurity[] = Object.values(SMTP_SECURITY);
-
-/** The port each mode normally uses; shown when no port is set. */
-export const SMTP_DEFAULT_PORTS: Record<SmtpSecurity, number> = {
-  tls: 465,
-  starttls: 587,
-  none: 25,
-};
-
-export const PROJECT_STATUSES = {
-  NOT_STARTED: "not_started",
-  IN_PROGRESS: "in_progress",
-  IN_REVIEW: "in_review",
-  COMPLETED: "completed",
-  CANCELLED: "cancelled",
-} as const;
-
-export type ProjectStatusValue =
-  (typeof PROJECT_STATUSES)[keyof typeof PROJECT_STATUSES];
-
-/** The statuses every workspace has. They can be renamed, recolored and reordered, but not deleted: the app relies on them. */
-export const BUILT_IN_STATUS_SLUGS: readonly string[] = Object.values(PROJECT_STATUSES);
-export const MAX_PROJECT_STATUSES = 15;
-
-export const DEFAULT_STATUSES = [
-  { name: "Not Started", slug: "not_started", order: 0, color: "#6b7280" },
-  { name: "In Progress", slug: "in_progress", order: 1, color: "#3b82f6" },
-  { name: "In Review", slug: "in_review", order: 2, color: "#f59e0b" },
-  { name: "Completed", slug: "completed", order: 3, color: "#10b981" },
-  { name: "Cancelled", slug: "cancelled", order: 4, color: "#ef4444" },
-];
-
-export const DEFAULT_BRANDING = {
-  primaryColor: "#006b68",
-};
-
-export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
+// ─── Core ───
 
 export const ROLES = {
   OWNER: "owner",
@@ -53,315 +8,144 @@ export const ROLES = {
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
 
-export const DELETED_USER_SENTINEL = "deleted";
-
-export const TASK_STATUSES = {
-  OPEN: "open",
-  IN_PROGRESS: "in_progress",
-  DONE: "done",
-  CANCELLED: "cancelled",
+export const DEFAULT_BRANDING = {
+  primaryColor: "#006b68",
 } as const;
 
-export type TaskStatusValue =
-  (typeof TASK_STATUSES)[keyof typeof TASK_STATUSES];
+export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
 
-export const TASK_STATUS_VALUES = Object.values(TASK_STATUSES);
+// ─── Módulo: CRM ───
 
-export const TASK_TYPES = {
-  CHECKBOX: "checkbox",
-  DECISION: "decision",
-} as const;
+export const CLIENT_TYPES = ["PJ", "PF"] as const;
+export type ClientType = (typeof CLIENT_TYPES)[number];
 
-export type TaskTypeValue = (typeof TASK_TYPES)[keyof typeof TASK_TYPES];
-
-export const DEFAULT_LABEL_COLOR = "#6b7280";
-
-export const DEFAULT_LEAD_SOURCES: string[] = ["Referral", "Website", "Event", "Social"];
-
-export const CONTACT_STATUSES = ["lead", "client", "past_client"] as const;
-export type ContactStatus = (typeof CONTACT_STATUSES)[number];
-
-export const CONTACT_RATINGS = ["hot", "warm", "cold"] as const;
-export type ContactRating = (typeof CONTACT_RATINGS)[number];
-
-// Potential contracts: projects that aren't signed yet.
-// Each workspace has its own pipelines, each with its own editable stages.
-/** Every workspace starts with this one pipeline; owners add more if they want them. */
-export const DEFAULT_PURSUIT_PIPELINES: string[] = ["Sales"];
-export const MAX_PURSUIT_PIPELINES = 10;
-/** A stage slug from the workspace's PursuitStage table. */
-export type PursuitStage = string;
-/** Seeded into every new pipeline. */
-export const DEFAULT_PURSUIT_STAGES: { slug: string; name: string }[] = [
-  { slug: "found", name: "Lead" },
-  { slug: "proposal_sent", name: "Proposal sent" },
-  { slug: "waiting", name: "Waiting on decision" },
-];
-export const MAX_PURSUIT_STAGES = 10;
-
-interface PipelineLike {
-  id: string;
-  stages: readonly { slug: string; name: string }[];
-}
-
-/** A contract's pipeline; null (not assigned yet) or unknown means the first one. */
-export function pipelineFor<T extends PipelineLike>(pipelines: readonly T[] | null, pipelineId: string | null): T | null {
-  return pipelines?.find((p) => p.id === pipelineId) ?? pipelines?.[0] ?? null;
-}
-
-/** A stage's name for a contract, by its pipeline and slug; the slug when the stage is unknown. */
-export function stageLabel(pipelines: readonly PipelineLike[] | null, pipelineId: string | null, slug: string): string {
-  return pipelineFor(pipelines, pipelineId)?.stages.find((s) => s.slug === slug)?.name ?? slug;
-}
-
-export const PURSUIT_OUTCOMES = ["open", "won", "lost"] as const;
-export type PursuitOutcome = (typeof PURSUIT_OUTCOMES)[number];
-
-// A type alias (not an interface) so it is assignable to Prisma's Json input.
-export type ContactPhone = {
-  label: string;
-  number: string;
+export const CLIENT_TYPE_LABELS: Record<ClientType, string> = {
+  PJ: "Pessoa Jurídica",
+  PF: "Pessoa Física",
 };
 
-export const FOLLOW_UP_REPEAT_DAYS: readonly number[] = [14, 30, 90, 180, 365];
-export const FOLLOW_UP_SNOOZE_DAYS: readonly number[] = [1, 3, 7];
+// ─── Módulo: Financeiro ───
 
-export const CALENDAR_EVENT_TYPES = [
-  "task",
-  "project_start",
-  "project_end",
-  "invoice_due",
+export const CONTRACT_STATUSES = [
+  "RASCUNHO",
+  "ATIVO",
+  "CONCLUIDO",
+  "CANCELADO",
 ] as const;
 
-export type CalendarEventType = (typeof CALENDAR_EVENT_TYPES)[number];
+export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 
-export type CalendarEvent =
-  | {
-      type: "task";
-      id: string;
-      date: string;
-      title: string;
-      status: string;
-      projectId: string;
-      projectName: string;
-      assigneeId: string | null;
-      assigneeName: string | null;
-    }
-  | {
-      type: "project_start" | "project_end";
-      id: string;
-      date: string;
-      title: string;
-      projectId: string;
-      projectName: string;
-    }
-  | {
-      type: "invoice_due";
-      id: string;
-      date: string;
-      title: string;
-      status: string;
-      projectId: string | null;
-      projectName: string | null;
-      amountCents: number;
-    };
-
-export interface OwnedOrg {
-  id: string;
-  name: string;
-  isSoleOwner: boolean;
-  memberCount: number;
-}
-
-export interface DeletionInfo {
-  ownedOrganizations: OwnedOrg[];
-}
-
-/** Features reserved for paid plans on hosted Atrium. Self-hosted installs (billing off) get all of them. */
-export const PLAN_FEATURES = [
-  "custom_domain",
-  "e_signatures",
-  "integrations",
-  "online_payments",
-  "white_label",
-] as const;
-
-export type PlanFeature = (typeof PLAN_FEATURES)[number];
-
-export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
-  custom_domain: "Custom domains",
-  e_signatures: "E-signatures",
-  integrations: "Integrations",
-  online_payments: "Online invoice payments",
-  white_label: "White-label portals",
+export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
+  RASCUNHO: "Rascunho",
+  ATIVO: "Ativo",
+  CONCLUIDO: "Concluído",
+  CANCELADO: "Cancelado",
 };
 
-// ─── Integrations ───
+// ─── Módulo: Projetos (PSCIP / CBMSE) ───
 
-export const INTEGRATION_TYPES = ["slack", "discord", "webhook"] as const;
-export type IntegrationType = (typeof INTEGRATION_TYPES)[number];
-
-/** Events a destination can subscribe to, grouped for the settings picker. */
-export const INTEGRATION_EVENT_GROUPS = [
-  {
-    label: "Projects",
-    events: [
-      { id: "project.update_posted", label: "Update posted" },
-      { id: "comment.created", label: "Comment added" },
-    ],
-  },
-  {
-    label: "Tasks",
-    events: [
-      { id: "task.created", label: "Task created" },
-      { id: "task.status_changed", label: "Task status changed" },
-      { id: "task.assigned", label: "Task assigned" },
-      { id: "client_request.created", label: "Client request submitted" },
-      { id: "decision.closed", label: "Decision closed" },
-    ],
-  },
-  {
-    label: "Documents",
-    events: [
-      { id: "document.uploaded", label: "Document shared" },
-      { id: "document.responded", label: "Client responded (approved, rejected, signed)" },
-      { id: "document.signing_turn", label: "Next signer's turn" },
-      { id: "document.reminder_sent", label: "Reminder sent" },
-    ],
-  },
-  {
-    label: "Invoices",
-    events: [
-      { id: "invoice.sent", label: "Invoice sent" },
-      { id: "invoice.paid", label: "Invoice paid" },
-    ],
-  },
-  {
-    label: "Workspace",
-    events: [{ id: "payments.stripe_disconnected", label: "Stripe disconnected" }],
-  },
+export const TEMPLATE_TYPES = [
+  "COMPLETO",
+  "SIMPLIFICADO",
+  "COMPLEMENTAR",
 ] as const;
 
-export type IntegrationEvent =
-  (typeof INTEGRATION_EVENT_GROUPS)[number]["events"][number]["id"];
+export type TemplateTypeValue = (typeof TEMPLATE_TYPES)[number];
 
-export const INTEGRATION_EVENTS: readonly IntegrationEvent[] = INTEGRATION_EVENT_GROUPS.flatMap(
-  (g) => g.events.map((e) => e.id),
-);
+export const TEMPLATE_TYPE_LABELS: Record<TemplateTypeValue, string> = {
+  COMPLETO: "Completo",
+  SIMPLIFICADO: "Simplificado",
+  COMPLEMENTAR: "Complementar",
+};
 
-// ── Contact mentions in notes ─────────────────────────────────────────────────
-// A note stores "@[Ann Lee](contact:<id>)"; the app shows it as a link to that contact.
-
-const MENTION_PATTERN = /@\[([^\]\n]{1,200})\]\(contact:([A-Za-z0-9_-]{1,64})\)/g;
-
-export interface NoteMention {
-  name: string;
-  contactId: string;
-}
-
-export type NotePart = { text: string } | { mention: NoteMention };
-
-export function mentionToken(name: string, contactId: string): string {
-  const safe = name.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\s+/g, " ").trim();
-  return `@[${safe}](contact:${contactId})`;
-}
-
-export function splitMentions(content: string): NotePart[] {
-  const parts: NotePart[] = [];
-  let last = 0;
-  for (const m of content.matchAll(MENTION_PATTERN)) {
-    const at = m.index ?? 0;
-    if (at > last) parts.push({ text: content.slice(last, at) });
-    parts.push({ mention: { name: m[1], contactId: m[2] } });
-    last = at + m[0].length;
-  }
-  if (last < content.length || parts.length === 0) parts.push({ text: content.slice(last) });
-  return parts;
-}
-
-/** Each mentioned contact id once, in order of first mention. */
-export function mentionedContactIds(content: string): string[] {
-  return [...new Set([...content.matchAll(MENTION_PATTERN)].map((m) => m[2]))];
-}
-
-/** The note with every mention as a plain "@Name". */
-export function mentionsAsText(content: string): string {
-  return content.replace(MENTION_PATTERN, (_, name: string) => `@${name}`);
-}
-
-/** Replaces mentions of contacts not in `keep` with their plain "@Name". */
-export function keepMentions(content: string, keep: ReadonlySet<string>): string {
-  return content.replace(MENTION_PATTERN, (token: string, name: string, id: string) =>
-    keep.has(id) ? token : `@${name}`,
-  );
-}
-
-/** Currency used when STRIPE_CURRENCY is unset. */
-export const DEFAULT_CURRENCY = "usd";
-
-/** Formats an amount in minor units (cents) as a localized currency string. */
-export function formatMoney(cents: number, currency: string = DEFAULT_CURRENCY): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
-}
-
-/** Cards on the staff dashboard that each person can hide or show. */
-export const DASHBOARD_WIDGETS = [
-  { key: "stats", label: "Summary numbers" },
-  { key: "attention", label: "Needs your attention" },
-  { key: "weeklyUpdates", label: "Weekly updates" },
-  { key: "recentProjects", label: "Recent projects" },
-  { key: "activity", label: "Client activity" },
-  { key: "pipeline", label: "Pipeline" },
-  { key: "thisWeek", label: "This week" },
+export const FILE_CATEGORIES = [
+  "DOCUMENTOS",
+  "PRANCHAS",
+  "OFICIOS",
+  "PROJETO_ANTERIOR",
 ] as const;
 
-export type DashboardWidget = (typeof DASHBOARD_WIDGETS)[number]["key"];
+export type FileCategoryValue = (typeof FILE_CATEGORIES)[number];
 
-export const DASHBOARD_WIDGET_KEYS: DashboardWidget[] = DASHBOARD_WIDGETS.map((w) => w.key);
+export const FILE_CATEGORY_LABELS: Record<FileCategoryValue, string> = {
+  DOCUMENTOS: "Documentos",
+  PRANCHAS: "Pranchas",
+  OFICIOS: "Ofícios",
+  PROJETO_ANTERIOR: "Projeto Anterior",
+};
 
-// Cost and margin on potential contracts.
-/** Largest amount in cents the database holds (a 32-bit int): about $21.4M. */
-export const MAX_CENTS = 2_147_483_647;
+export const FILE_UPLOADERS = ["INTERNO", "CLIENTE"] as const;
+export type FileUploaderValue = (typeof FILE_UPLOADERS)[number];
 
-export interface CostInput {
-  valueCents: number | null;
-  /** The cost typed in directly; used only while no cost details are set. */
-  costCents: number | null;
-  /** What an hour of tracked time costs (not the billing rate). */
-  laborRateCents: number | null;
-  /** Finished time entries on the project, billable or not. */
-  trackedSeconds: number;
-  lineCents: number[];
-}
+export const FILE_UPLOADER_LABELS: Record<FileUploaderValue, string> = {
+  INTERNO: "Interno",
+  CLIENTE: "Cliente",
+};
 
-export interface CostSummary {
-  /** True once a cost rate or a cost line is set: cost is then their total. */
-  detailed: boolean;
-  laborCents: number;
-  costCents: number | null;
-  profitCents: number | null;
-  /** Whole-number percent of value. */
-  marginPct: number | null;
-}
+export const PROJECT_INTERNAL_STATUSES = [
+  "EM_ELABORACAO",
+  "REVISAO_INTERNA",
+  "PROTOCOLADO_CBMSE",
+  "EM_EXIGENCIA",
+  "APROVADO",
+  "ARQUIVADO",
+] as const;
 
-export function costSummary(i: CostInput): CostSummary {
-  const detailed: boolean = i.laborRateCents !== null || i.lineCents.length > 0;
-  const laborCents: number = Math.round((i.trackedSeconds / 3600) * (i.laborRateCents ?? 0));
-  const costCents: number | null = detailed ? laborCents + i.lineCents.reduce((sum, c) => sum + c, 0) : i.costCents;
-  const hasBoth: boolean = costCents !== null && i.valueCents !== null && i.valueCents > 0;
-  const profitCents: number | null = hasBoth ? (i.valueCents as number) - (costCents as number) : null;
-  const marginPct: number | null =
-    profitCents === null ? null : Math.round((profitCents / (i.valueCents as number)) * 100);
-  return { detailed, laborCents, costCents, profitCents, marginPct };
-}
+export type ProjectInternalStatus = (typeof PROJECT_INTERNAL_STATUSES)[number];
 
-// A counter reading "100 of 100 seats remaining" says nobody has bought one.
-// Hold the plain cap until enough have sold that the count is persuasive.
-export const LIFETIME_COUNTER_THRESHOLD: number = 50;
+export const PROJECT_INTERNAL_STATUS_LABELS: Record<ProjectInternalStatus, string> = {
+  EM_ELABORACAO: "Em Elaboração",
+  REVISAO_INTERNA: "Revisão Interna",
+  PROTOCOLADO_CBMSE: "Protocolado no CBMSE",
+  EM_EXIGENCIA: "Em Exigência",
+  APROVADO: "Aprovado",
+  ARQUIVADO: "Arquivado",
+};
 
-/** How the Lifetime plan's seats read wherever the plan is offered. */
-export function lifetimeSeatLabel(maxSeats: number, remaining: number): string {
-  if (remaining <= 0) return "Sold out";
-  if (maxSeats - remaining < LIFETIME_COUNTER_THRESHOLD) return `Limited to ${maxSeats} seats`;
-  return `${remaining} of ${maxSeats} seats remaining`;
+export const PROJECT_CLIENT_STATUSES = [
+  "AGUARDANDO_DOCUMENTOS",
+  "EM_ANDAMENTO",
+  "EM_ANALISE_CBMSE",
+  "PENDENTE_CLIENTE",
+  "APROVADO",
+  "CONCLUIDO",
+] as const;
+
+export type ProjectClientStatus = (typeof PROJECT_CLIENT_STATUSES)[number];
+
+export const PROJECT_CLIENT_STATUS_LABELS: Record<ProjectClientStatus, string> = {
+  AGUARDANDO_DOCUMENTOS: "Aguardando Documentos",
+  EM_ANDAMENTO: "Em Andamento",
+  EM_ANALISE_CBMSE: "Em Análise no CBMSE",
+  PENDENTE_CLIENTE: "Pendente Cliente",
+  APROVADO: "Aprovado",
+  CONCLUIDO: "Concluído",
+};
+
+export const SERVICOS_DISPONIVEIS = [
+  "PSCIP",
+  "CLCB",
+  "AVCB",
+  "Laudo Técnico",
+  "ART / RRT",
+  "Brigada de Incêndio",
+  "Sinalização e Iluminação",
+  "Hidrantes",
+  "Alarme e Detecção",
+  "SPDA",
+  "CMAR",
+  "Pressurização de Escada",
+] as const;
+
+export type ServicoDisponivel = (typeof SERVICOS_DISPONIVEIS)[number];
+
+export interface DatasCBMSE {
+  dataProtocolo?: string | null;
+  dataAnalise?: string | null;
+  dataExigencia?: string | null;
+  dataReanalise?: string | null;
+  dataAprovacao?: string | null;
+  dataVistoria?: string | null;
+  dataEmissaoAVCB?: string | null;
+  validadeAVCB?: string | null;
 }

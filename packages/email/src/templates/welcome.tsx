@@ -24,15 +24,15 @@ export function WelcomeEmail({
   return (
     <Html>
       <Head />
-      <Preview>Welcome to {organizationName}</Preview>
+      <Preview>Boas-vindas ao portal de {organizationName}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            Welcome, {name}!
+            Boas-vindas, {name}!
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            You&apos;ve been invited to {organizationName}&apos;s client portal.
-            Here you can track project progress and access shared files.
+            Você recebeu um convite para o portal do cliente de {organizationName}.
+            Aqui você pode acompanhar o andamento dos projetos e acessar arquivos compartilhados.
           </Text>
           <Link
             href={portalUrl}
@@ -47,7 +47,7 @@ export function WelcomeEmail({
               marginTop: "16px",
             }}
           >
-            Go to Portal
+            Acessar portal
           </Link>
         </Container>
       </Body>

@@ -26,14 +26,14 @@ export function ProjectUpdateEmail({
   return (
     <Html>
       <Head />
-      <Preview>New update on {projectName}</Preview>
+      <Preview>Nova atualização em {projectName}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            New Project Update
+            Nova atualização do projeto
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            {clientName}, a new update has been posted to {projectName}.
+            {clientName}, uma nova atualização foi publicada em {projectName}.
           </Text>
           <Text
             style={{
@@ -61,13 +61,12 @@ export function ProjectUpdateEmail({
               marginTop: "16px",
             }}
           >
-            View Update
+            Ver atualização
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            You are receiving this email because you are a client on this
-            project.
+            Você está recebendo este e-mail porque é cliente neste projeto.
           </Text>
         </Container>
       </Body>

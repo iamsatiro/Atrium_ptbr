@@ -38,16 +38,16 @@ export function DecisionClosedEmail({
     <Html>
       <Head />
       <Preview>
-        Decision closed on {projectName}: {question}
+        Decisão encerrada em {projectName}: {question}
       </Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            Voting Closed
+            Votação encerrada
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            {clientName}, voting has closed on{" "}
-            <strong>{projectName}</strong> for the following decision:
+            {clientName}, a votação foi encerrada em{" "}
+            <strong>{projectName}</strong> para a seguinte decisão:
           </Text>
           <Text
             style={{
@@ -80,7 +80,7 @@ export function DecisionClosedEmail({
               >
                 {option.isWinner ? "\u2713 " : "  "}
                 {option.label} &mdash; {option.voteCount}{" "}
-                {option.voteCount === 1 ? "vote" : "votes"}
+                {option.voteCount === 1 ? "voto" : "votos"}
               </Text>
             ))}
           </Section>
@@ -92,7 +92,7 @@ export function DecisionClosedEmail({
                 fontWeight: "bold",
               }}
             >
-              Winner: {winner.label}
+              Opção vencedora: {winner.label}
             </Text>
           )}
           <Link
@@ -108,13 +108,12 @@ export function DecisionClosedEmail({
               marginTop: "16px",
             }}
           >
-            View Decision
+            Ver decisão
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            You are receiving this email because you are a client on this
-            project.
+            Você está recebendo este e-mail porque é cliente neste projeto.
           </Text>
         </Container>
       </Body>

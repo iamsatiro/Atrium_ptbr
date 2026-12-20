@@ -28,19 +28,19 @@ export function TaskAssignedEmail({
   return (
     <Html>
       <Head />
-      <Preview>New task on {projectName}: {taskTitle}</Preview>
+      <Preview>Nova tarefa em {projectName}: {taskTitle}</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            New Task Added
+            Nova tarefa adicionada
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            {clientName}, a new task has been added to {projectName}:{" "}
+            {clientName}, uma nova tarefa foi adicionada em {projectName}:{" "}
             <strong>{taskTitle}</strong>
           </Text>
           {dueDate && (
             <Text style={{ fontSize: "14px", color: "#374151" }}>
-              Due date: {dueDate}
+              Prazo: {dueDate}
             </Text>
           )}
           <Link
@@ -56,13 +56,12 @@ export function TaskAssignedEmail({
               marginTop: "16px",
             }}
           >
-            View Tasks
+            Ver tarefas
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            You are receiving this email because you are a client on this
-            project.
+            Você está recebendo este e-mail porque é cliente neste projeto.
           </Text>
         </Container>
       </Body>

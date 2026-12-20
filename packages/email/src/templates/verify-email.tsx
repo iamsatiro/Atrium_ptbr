@@ -18,15 +18,15 @@ export function VerifyEmail({ url }: VerifyEmailProps) {
   return (
     <Html>
       <Head />
-      <Preview>Verify your email address</Preview>
+      <Preview>Verifique seu endereço de e-mail</Preview>
       <Body style={{ fontFamily: "sans-serif", padding: "40px 0" }}>
         <Container style={{ maxWidth: "480px", margin: "0 auto" }}>
           <Heading style={{ fontSize: "24px", marginBottom: "24px" }}>
-            Verify your email address
+            Verifique seu endereço de e-mail
           </Heading>
           <Text style={{ fontSize: "16px", lineHeight: "24px" }}>
-            Click the link below to verify your email address and complete your
-            account setup. This link expires in 1 hour.
+            Clique no link abaixo para verificar seu endereço de e-mail e concluir a
+            configuração da sua conta. Este link expira em 1 hora.
           </Text>
           <Link
             href={url}
@@ -41,13 +41,12 @@ export function VerifyEmail({ url }: VerifyEmailProps) {
               marginTop: "16px",
             }}
           >
-            Verify Email
+            Verificar e-mail
           </Link>
           <Text
             style={{ fontSize: "14px", color: "#6b7280", marginTop: "24px" }}
           >
-            If you didn&apos;t create an account, you can safely ignore this
-            email.
+            Se você não criou uma conta, pode ignorar este e-mail com segurança.
           </Text>
         </Container>
       </Body>
