@@ -534,4 +534,118 @@ describe("SignatureValidatorService", () => {
     expect(res.relatorioValidacao.signers[0].document).toBe("123.456.789-01");
     expect(res.relatorioValidacao.signers[0].errors).toEqual([]);
   });
+
+  it("valida cadeia de 3 níveis via AIA caIssuers (folha única no PDF) e verifica CRL real com o emissor direto correto", async () => {
+    const root = await issueCert({ cn: "AC Raiz ICP-Brasil v5 3Lvl", serial: 1, isCa: true });
+    const rfb = await issueCert({
+      cn: "AC RFB v4 3Lvl",
+      serial: 2,
+      isCa: true,
+      issuerCert: root.cert,
+      issuerKey: root.keys.privateKey,
+    });
+    const safeweb = await issueCert({
+      cn: "AC SAFEWEB RFB v5 3Lvl",
+      serial: 3,
+      isCa: true,
+      issuerCert: rfb.cert,
+      issuerKey: rfb.keys.privateKey,
+    });
+    const signer = await issueCert({
+      cn: "Signatario 3Lvl",
+      serial: 44,
+      issuerCert: safeweb.cert,
+      issuerKey: safeweb.keys.privateKey,
+    });
+
+    // AIA caIssuers -> [safeweb, rfb] (PDF embute APENAS signer!)
+    const aia = new pkijs.InfoAccess({
+      accessDescriptions: [
+        new pkijs.AccessDescription({
+          accessMethod: "1.3.6.1.5.5.7.48.2",
+          accessLocation: new pkijs.GeneralName({
+            type: 6,
+            value: "http://ac.safeweb.example/chain-3lvl.p7b",
+          }),
+        }),
+      ],
+    });
+    const crldp = new pkijs.CRLDistributionPoints({
+      distributionPoints: [
+        new pkijs.DistributionPoint({
+          distributionPoint: [
+            new pkijs.GeneralName({ type: 6, value: "http://crl.safeweb.example/rfb-v5.crl" }),
+          ],
+        }),
+      ],
+    });
+    signer.cert.extensions = signer.cert.extensions ?? [];
+    signer.cert.extensions.push(
+      new pkijs.Extension({
+        extnID: "1.3.6.1.5.5.7.1.1",
+        critical: false,
+        extnValue: aia.toSchema().toBER(false),
+        parsedValue: aia,
+      }),
+      new pkijs.Extension({
+        extnID: "2.5.29.31",
+        critical: false,
+        extnValue: crldp.toSchema().toBER(false),
+        parsedValue: crldp,
+      }),
+    );
+    await signer.cert.sign(safeweb.keys.privateKey, "SHA-256");
+
+    // PKCS#7 (.p7b) contendo as 2 intermediárias
+    const p7bSd = new pkijs.SignedData({
+      version: 1,
+      encapContentInfo: new pkijs.EncapsulatedContentInfo({ eContentType: "1.2.840.113549.1.7.1" }),
+      certificates: [safeweb.cert, rfb.cert],
+    });
+    const p7bCi = new pkijs.ContentInfo({
+      contentType: "1.2.840.113549.1.7.2",
+      content: p7bSd.toSchema(true),
+    });
+    const p7bDer = Buffer.from(p7bCi.toSchema().toBER(false));
+
+    // CRL real assinada por safeweb.keys.privateKey (emissor direto!)
+    const crl = new pkijs.CertificateRevocationList();
+    crl.version = 1;
+    crl.issuer = safeweb.cert.subject;
+    crl.thisUpdate = new pkijs.Time({ type: 0, value: new Date(Date.now() - 60_000) });
+    crl.nextUpdate = new pkijs.Time({ type: 0, value: new Date(Date.now() + 3_600_000) });
+    await crl.sign(safeweb.keys.privateKey, "SHA-256");
+    const crlDer = Buffer.from(crl.toSchema(true).toBER(false));
+
+    // PDF com signer.cert como único certificado embutido (caCert: signer.cert simula duplicata no CMS)
+    const pdf = await buildSignedPdf({
+      signers: [{ cert: signer.cert, privateKey: signer.keys.privateKey, caCert: signer.cert, withTsa: false }],
+    });
+
+    const realRevChecker = new RevocationChecker({
+      dnsLookupFn: async () => [{ address: "200.160.2.3", family: 4 }],
+      fetchFn: async () => new Response(new Uint8Array(crlDer), { status: 200 }),
+    });
+
+    const res = await service.validateBuffer(pdf, "josefran-3lvl.pdf", {
+      trustedRoots: [
+        {
+          origin: "ICP-BRASIL",
+          label: "AC Raiz ICP-Brasil v5 3Lvl",
+          certificate: root.cert,
+          der: Buffer.from(root.cert.toSchema().toBER(false)),
+        },
+      ],
+      revocationChecker: realRevChecker,
+      aiaDnsLookupFn: async () => [{ address: "200.160.2.3", family: 4 }],
+      aiaFetchFn: async () => new Response(new Uint8Array(p7bDer), { status: 200 }),
+    });
+
+    expect(res.assinaturaValida).toBe(true);
+    expect(res.relatorioValidacao.overallStatus).toBe("VALID");
+    expect(res.relatorioValidacao.signers[0].chainValid).toBe(true);
+    expect(res.relatorioValidacao.signers[0].issuer).toBe("AC SAFEWEB RFB v5 3Lvl");
+    expect(res.relatorioValidacao.signers[0].revocationStatus).toBe("GOOD");
+    expect(res.relatorioValidacao.signers[0].revocationMethod).toBe("CRL");
+  });
 });

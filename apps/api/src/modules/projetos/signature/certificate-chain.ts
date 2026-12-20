@@ -300,6 +300,13 @@ async function fetchAiaIntermediates(
   return collected;
 }
 
+function certDerEquals(a: pkijs.Certificate, b: pkijs.Certificate): boolean {
+  if (a.tbsView?.length && b.tbsView?.length) {
+    return Buffer.from(a.tbsView).equals(Buffer.from(b.tbsView));
+  }
+  return certIdentityKey(a) === certIdentityKey(b);
+}
+
 async function runChainValidation(
   signerCert: pkijs.Certificate,
   candidateCerts: pkijs.Certificate[],
@@ -312,17 +319,33 @@ async function runChainValidation(
 }> {
   const trustedCerts = trustedRoots.map((t) => t.certificate);
   try {
+    // pkijs.CertificateChainValidationEngine deduplica localCerts removendo duplicatas
+    // posteriores e usa localCerts[last] como folha (leafCert). Removemos signerCert de
+    // candidateCerts para garantir que signerCert seja sempre o único último elemento.
+    const seen = new Set<string>();
+    const nonLeafCerts: pkijs.Certificate[] = [];
+    for (const c of candidateCerts) {
+      if (certDerEquals(c, signerCert)) continue;
+      const key = certIdentityKey(c);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      nonLeafCerts.push(c);
+    }
+
     const engine = new pkijs.CertificateChainValidationEngine({
       trustedCerts,
-      certs: [...candidateCerts, signerCert],
+      certs: [...nonLeafCerts, signerCert],
       checkDate: verificationDate,
     });
     const result = await engine.verify();
-    const chainValid = result.result === true;
+    let chainValid = result.result === true;
     let chainCerts: pkijs.Certificate[] = [signerCert];
     let matchedOriginHint: CertificateOrigin | undefined;
     if (result.certificatePath && result.certificatePath.length > 0) {
       chainCerts = result.certificatePath;
+      if (!certDerEquals(chainCerts[0], signerCert)) {
+        chainValid = false;
+      }
       const rootCert = chainCerts[chainCerts.length - 1];
       const rootSerial = extractSerial(rootCert);
       const found = trustedRoots.find(
@@ -390,7 +413,11 @@ export async function validateCertificateChain(
     }
   }
 
-  const issuerCert = chainCerts.length > 1 ? chainCerts[1] : null;
+  const issuerCert =
+    chainCerts
+      .slice(1)
+      .find((c) => readDnAttribute(c.subject, "2.5.4.3") === issuer) ??
+    (chainCerts.length > 1 ? chainCerts[1] : null);
   const chainText = [
     commonName,
     issuer,
