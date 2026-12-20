@@ -2,7 +2,7 @@ manifestVersion: 1
 id: satyr-store-satyr
 category: utilities
 name: Satyr
-version: "1.1.1"
+version: "1.1.2"
 tagline: "Gestão modular de projetos PSCIP / CBMSE, clientes e contratos"
 description: >-
   Satyr é uma plataforma modular auto-hospedada para gestão técnica de projetos
