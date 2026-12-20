@@ -1,0 +1,1015 @@
+{
+  "generated_at": "2026-12-20T17:23:23.920Z",
+  "modules": [
+    {
+      "name": "core",
+      "path": "apps/api/src/core + apps/web/src/core",
+      "purpose": "Infraestrutura transversal: Better Auth, multi-organização, Prisma, storage (local/S3), segurança (CSRF, Helmet, CORS, Throttler), tratamento de erros e layout/UI base.",
+      "primary_files": [
+        "apps/api/src/main.ts",
+        "apps/api/src/app.module.ts",
+        "apps/api/src/core/auth/auth.service.ts",
+        "apps/api/src/core/auth/auth.controller.ts",
+        "apps/api/src/core/auth/onboarding.controller.ts",
+        "apps/api/src/core/auth/session.middleware.ts",
+        "apps/api/src/core/auth/session-cache.ts",
+        "apps/api/src/core/guards/auth.guard.ts",
+        "apps/api/src/core/guards/csrf.guard.ts",
+        "apps/api/src/core/guards/roles.guard.ts",
+        "apps/api/src/core/storage/local.storage.ts",
+        "apps/api/src/core/storage/s3.storage.ts",
+        "apps/api/src/core/storage/temp-file.interceptor.ts",
+        "apps/web/src/app/(dashboard)/layout.tsx",
+        "apps/web/src/core/utils/api.ts",
+        "apps/web/src/core/auth/server-auth.ts"
+      ],
+      "functions": [
+        {
+          "name": "getPreferredActiveOrgForUserId",
+          "file": "apps/api/src/core/auth/auth.service.ts",
+          "params": [
+            "userId: string"
+          ],
+          "returns": "Promise<string | null>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "handleAuth",
+          "file": "apps/api/src/core/auth/auth.controller.ts",
+          "params": [
+            "req: Request",
+            "res: Response"
+          ],
+          "returns": "Promise<void>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "signup",
+          "file": "apps/api/src/core/auth/onboarding.controller.ts",
+          "params": [
+            "body: SignupDto",
+            "res: Response"
+          ],
+          "returns": "Promise<{ success: boolean; message?: string }>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "SessionMiddleware.use",
+          "file": "apps/api/src/core/auth/session.middleware.ts",
+          "params": [
+            "req: Request",
+            "_res: Response",
+            "next: NextFunction"
+          ],
+          "returns": "Promise<void>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "CsrfGuard.canActivate",
+          "file": "apps/api/src/core/guards/csrf.guard.ts",
+          "params": [
+            "context: ExecutionContext"
+          ],
+          "returns": "boolean",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "LocalStorage.upload",
+          "file": "apps/api/src/core/storage/local.storage.ts",
+          "params": [
+            "key: string",
+            "body: Readable",
+            "size: number",
+            "_contentType: string"
+          ],
+          "returns": "Promise<void>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "apiFetch",
+          "file": "apps/web/src/core/utils/api.ts",
+          "params": [
+            "path: string",
+            "options?: RequestInit"
+          ],
+          "returns": "Promise<T>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "setActiveOrgAndRedirect",
+          "file": "apps/web/src/core/utils/api.ts",
+          "params": [
+            "defaultPath?: string"
+          ],
+          "returns": "Promise<string>",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [
+        {
+          "name": "User",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "email",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "emailVerified",
+              "type": "boolean",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "Session",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "token",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "expiresAt",
+              "type": "Date",
+              "required": true
+            },
+            {
+              "name": "userId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "activeOrganizationId",
+              "type": "string",
+              "required": false
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "Organization",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "slug",
+              "type": "string",
+              "required": false
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "Member",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "organizationId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "userId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "role",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "Account",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "accountId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "providerId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "userId",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "Verification",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "identifier",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "value",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "expiresAt",
+              "type": "Date",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "Invitation",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "organizationId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "email",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [
+        {
+          "description": "BETTER_AUTH_SECRET em produção deve ter >= 32 chars e não ser change-me-in-production",
+          "location": "apps/api/src/main.ts:49-58",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "ALLOW_SIGNUPS=false bloqueia POST /api/onboarding/signup com 403",
+          "location": "apps/api/src/core/auth/onboarding.controller.ts:39-41",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Sessão dura 30 dias com updateAge de 1 dia e cache em memória de 30s (SOFT_CAP 1000)",
+          "location": "apps/api/src/core/auth/auth.service.ts:51-54; session-cache.ts:17",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Mutações autenticadas fora de /api/auth/* exigem cookie csrf-token igual ao header x-csrf-token",
+          "location": "apps/api/src/core/guards/csrf.guard.ts:67-79",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "database",
+        "shared"
+      ],
+      "algorithms": [
+        "Seleção de organização preferencial (owner -> admin -> mais antiga)",
+        "Proteção CSRF double-submit cookie com 1 retry automático no cliente",
+        "Normalização NFD de slug de organização com sufixo aleatório base36",
+        "Escrita atômica no LocalStorage (.part -> validação de bytes -> rename) e proteção path traversal"
+      ],
+      "complexity": "high"
+    },
+    {
+      "name": "projetos",
+      "path": "apps/api/src/modules/projetos + apps/web/src/modules/projetos",
+      "purpose": "Módulo 1 ativo (PSCIP/CBMSE): CRUD de projetos, parâmetros técnicos, datas CBMSE, checklists gerados por template e gestão de arquivos categorizados com controle de assinatura.",
+      "primary_files": [
+        "apps/api/src/modules/projetos/projects.controller.ts",
+        "apps/api/src/modules/projetos/projects.service.ts",
+        "apps/api/src/modules/projetos/checklists.controller.ts",
+        "apps/api/src/modules/projetos/checklists.service.ts",
+        "apps/api/src/modules/projetos/project-files.controller.ts",
+        "apps/api/src/modules/projetos/project-files.service.ts",
+        "apps/api/src/modules/projetos/templates/default-checklists.ts",
+        "apps/web/src/modules/projetos/components/projects-list-view.tsx",
+        "apps/web/src/modules/projetos/components/project-detail-view.tsx",
+        "apps/web/src/modules/projetos/components/project-technical-tab.tsx",
+        "apps/web/src/modules/projetos/components/project-checklist-tab.tsx",
+        "apps/web/src/modules/projetos/components/project-files-tab.tsx"
+      ],
+      "functions": [
+        {
+          "name": "ProjectsService.findAll",
+          "file": "apps/api/src/modules/projetos/projects.service.ts",
+          "params": [
+            "organizationId: string",
+            "filters?: ProjectListFilters"
+          ],
+          "returns": "Promise<ProjectSummary[]>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ProjectsService.create",
+          "file": "apps/api/src/modules/projetos/projects.service.ts",
+          "params": [
+            "organizationId: string",
+            "dto: CreateProjectDto"
+          ],
+          "returns": "Promise<Project>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "getDefaultChecklistGroups",
+          "file": "apps/api/src/modules/projetos/templates/default-checklists.ts",
+          "params": [
+            "templateType: TemplateType"
+          ],
+          "returns": "DefaultChecklistGroupTemplate[]",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ProjectFilesService.upload",
+          "file": "apps/api/src/modules/projetos/project-files.service.ts",
+          "params": [
+            "organizationId: string",
+            "projectId: string",
+            "file: Express.Multer.File",
+            "dto: UploadProjectFileDto"
+          ],
+          "returns": "Promise<ProjectFile>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ProjectFilesService.updateValidation",
+          "file": "apps/api/src/modules/projetos/project-files.service.ts",
+          "params": [
+            "organizationId: string",
+            "projectId: string",
+            "fileId: string",
+            "dto: UpdateFileValidationDto"
+          ],
+          "returns": "Promise<ProjectFile>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ChecklistsService.updateItem",
+          "file": "apps/api/src/modules/projetos/checklists.service.ts",
+          "params": [
+            "organizationId: string",
+            "projectId: string",
+            "itemId: string",
+            "dto: UpdateChecklistItemDto"
+          ],
+          "returns": "Promise<ChecklistItem>",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [
+        {
+          "name": "Project",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "organizationId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "titulo",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "clientId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "contractId",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "templateType",
+              "type": "TemplateType",
+              "required": true
+            },
+            {
+              "name": "internalStatus",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "clientStatus",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "servicosSelecionados",
+              "type": "Json",
+              "required": true
+            },
+            {
+              "name": "datasCBMSE",
+              "type": "Json",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ChecklistGroup",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "projectId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "titulo",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "ordem",
+              "type": "number",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ChecklistItem",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "groupId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "titulo",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "concluido",
+              "type": "boolean",
+              "required": true
+            },
+            {
+              "name": "ordem",
+              "type": "number",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ProjectFile",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "projectId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "categoria",
+              "type": "FileCategory",
+              "required": true
+            },
+            {
+              "name": "nomeOriginal",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "caminhoArquivo",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "enviadoPor",
+              "type": "FileUploader",
+              "required": true
+            },
+            {
+              "name": "exigeAssinatura",
+              "type": "boolean",
+              "required": true
+            },
+            {
+              "name": "assinaturaValida",
+              "type": "boolean",
+              "required": false
+            },
+            {
+              "name": "relatorioValidacao",
+              "type": "Json",
+              "required": false
+            }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [
+        {
+          "description": "Criação de projeto exige clientId (e contractId se informado) pertencente à mesma organização",
+          "location": "apps/api/src/modules/projetos/projects.service.ts:110-134",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Criação popula checklist inicial em transação conforme templateType (COMPLETO 4g/19i, SIMPLIFICADO 3g/9i, COMPLEMENTAR 3g/8i)",
+          "location": "apps/api/src/modules/projetos/projects.service.ts:136-176",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Upload bloqueia extensões em BLOCKED_EXTENSIONS e limita tamanho a 50MB",
+          "location": "apps/api/src/modules/projetos/project-files.service.ts:71-74; project-files.controller.ts:46",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Validação de assinatura digital em PDF atualmente é manual via modal e PATCH (sem inspeção automática do PDF)",
+          "location": "apps/web/src/modules/projetos/components/project-files-tab.tsx:80-119",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "core",
+        "crm",
+        "financeiro",
+        "database",
+        "shared"
+      ],
+      "algorithms": [
+        "Seed transacional de grupos/itens de checklist por TemplateType",
+        "Agregação em memória de progresso do checklist (checklistTotal / checklistDone)",
+        "Toggle otimista de itens de checklist com rollback em falha de rede",
+        "Geração de chave de storage UUID sanitizada + exclusão best-effort antes do delete no banco"
+      ],
+      "complexity": "high"
+    },
+    {
+      "name": "crm",
+      "path": "apps/api/src/modules/crm + apps/web/src/modules/crm",
+      "purpose": "Cadastro e CRUD mínimo de clientes PF/PJ isolados por organização, com busca por nome/CNPJ e proteção contra exclusão com projetos vinculados.",
+      "primary_files": [
+        "apps/api/src/modules/crm/clients.controller.ts",
+        "apps/api/src/modules/crm/clients.service.ts",
+        "apps/api/src/modules/crm/dto/create-client.dto.ts",
+        "apps/api/src/modules/crm/dto/update-client.dto.ts",
+        "apps/web/src/modules/crm/components/clients-view.tsx",
+        "apps/web/src/modules/crm/components/client-form-modal.tsx"
+      ],
+      "functions": [
+        {
+          "name": "ClientsService.findAll",
+          "file": "apps/api/src/modules/crm/clients.service.ts",
+          "params": [
+            "organizationId: string",
+            "search?: string"
+          ],
+          "returns": "Promise<Client[]>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ClientsService.findOne",
+          "file": "apps/api/src/modules/crm/clients.service.ts",
+          "params": [
+            "organizationId: string",
+            "id: string"
+          ],
+          "returns": "Promise<Client>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ClientsService.create",
+          "file": "apps/api/src/modules/crm/clients.service.ts",
+          "params": [
+            "organizationId: string",
+            "dto: CreateClientDto"
+          ],
+          "returns": "Promise<Client>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ClientsService.update",
+          "file": "apps/api/src/modules/crm/clients.service.ts",
+          "params": [
+            "organizationId: string",
+            "id: string",
+            "dto: UpdateClientDto"
+          ],
+          "returns": "Promise<Client>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ClientsService.remove",
+          "file": "apps/api/src/modules/crm/clients.service.ts",
+          "params": [
+            "organizationId: string",
+            "id: string"
+          ],
+          "returns": "Promise<{ deleted: boolean; id: string }>",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [
+        {
+          "name": "Client",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "organizationId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "nome",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "cnpj",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "cep",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "logradouro",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "numero",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "complemento",
+              "type": "string",
+              "required": false
+            },
+            {
+              "name": "bairro",
+              "type": "string",
+              "required": false
+            }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [
+        {
+          "description": "tipo padrão é PJ e restrito a CLIENT_TYPES (PJ | PF)",
+          "location": "apps/api/src/modules/crm/clients.service.ts:48; dto/create-client.dto.ts:7",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Exclusão retorna 409 ConflictException se o cliente tiver projetos vinculados (_count.projects > 0)",
+          "location": "apps/api/src/modules/crm/clients.service.ts:85-89",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "core",
+        "database",
+        "shared"
+      ],
+      "algorithms": [
+        "Busca case-insensitive por nome ou CNPJ com debounce de 200ms na UI",
+        "Normalização de trim e conversão de strings vazias para null na escrita"
+      ],
+      "complexity": "low"
+    },
+    {
+      "name": "financeiro",
+      "path": "apps/api/src/modules/financeiro + apps/web/src/modules/financeiro",
+      "purpose": "Schema base e CRUD mínimo de contratos vinculados a clientes, usados como vínculo opcional em projetos.",
+      "primary_files": [
+        "apps/api/src/modules/financeiro/financeiro.module.ts",
+        "apps/api/src/modules/financeiro/contracts.controller.ts",
+        "apps/api/src/modules/financeiro/contracts.service.ts",
+        "apps/api/src/modules/financeiro/dto/create-contract.dto.ts",
+        "apps/web/src/modules/financeiro/components/financeiro-view.tsx"
+      ],
+      "functions": [
+        {
+          "name": "ContractsService.findAll",
+          "file": "apps/api/src/modules/financeiro/contracts.service.ts",
+          "params": [
+            "organizationId: string",
+            "clientId?: string"
+          ],
+          "returns": "Promise<Contract[]>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ContractsService.create",
+          "file": "apps/api/src/modules/financeiro/contracts.service.ts",
+          "params": [
+            "organizationId: string",
+            "dto: CreateContractDto"
+          ],
+          "returns": "Promise<Contract>",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [
+        {
+          "name": "Contract",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "organizationId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "clientId",
+              "type": "string",
+              "required": true
+            },
+            {
+              "name": "valor",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "dataContrato",
+              "type": "Date",
+              "required": true
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [
+        {
+          "description": "Criação exige clientId pertencente à mesma organização (404 caso contrário)",
+          "location": "apps/api/src/modules/financeiro/contracts.service.ts:24-30",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "status padrão é ATIVO e validado contra CONTRACT_STATUSES",
+          "location": "apps/api/src/modules/financeiro/contracts.service.ts:38; dto/create-contract.dto.ts:20",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "Apenas GET e POST implementados (sem PATCH/DELETE)",
+          "location": "apps/api/src/modules/financeiro/contracts.controller.ts:12-26",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "core",
+        "crm",
+        "database",
+        "shared"
+      ],
+      "algorithms": [],
+      "complexity": "low"
+    },
+    {
+      "name": "database",
+      "path": "packages/database",
+      "purpose": "Persistência PostgreSQL 16 via Prisma 6.19.3, RLS para todas as 13 tabelas, extensão pg_trgm, scripts de aplicação e seed.",
+      "primary_files": [
+        "packages/database/prisma/schema.prisma",
+        "packages/database/src/index.ts",
+        "packages/database/src/seed.ts",
+        "packages/database/rls/enable-rls.sql",
+        "packages/database/rls/rls-statements.ts",
+        "packages/database/rls/enable-rls.spec.ts",
+        "packages/database/scripts/apply-rls.ts",
+        "packages/database/scripts/ensure-extensions.ts"
+      ],
+      "functions": [
+        {
+          "name": "rlsStatements",
+          "file": "packages/database/rls/rls-statements.ts",
+          "params": [
+            "sql: string"
+          ],
+          "returns": "string[]",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "apply-rls main",
+          "file": "packages/database/scripts/apply-rls.ts",
+          "params": [],
+          "returns": "Promise<void>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "ensure-extensions main",
+          "file": "packages/database/scripts/ensure-extensions.ts",
+          "params": [],
+          "returns": "Promise<void>",
+          "confidence": "confirmed"
+        },
+        {
+          "name": "seed main",
+          "file": "packages/database/src/seed.ts",
+          "params": [],
+          "returns": "Promise<void>",
+          "confidence": "confirmed"
+        }
+      ],
+      "entities": [
+        {
+          "name": "RLS_Policy_Coverage",
+          "fields": [
+            {
+              "name": "tables_count",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "statements_count",
+              "type": "number",
+              "required": true
+            }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [
+        {
+          "description": "Todas as 13 tabelas @@map em schema.prisma devem ter ENABLE ROW LEVEL SECURITY e REVOKE ALL FROM anon, authenticated",
+          "location": "packages/database/rls/enable-rls.spec.ts:17-29",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "seed.ts é no-op de conectividade (sem dados iniciais/planos)",
+          "location": "packages/database/src/seed.ts:5-8",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [
+        "shared"
+      ],
+      "algorithms": [
+        "Parser de statements SQL (rlsStatements) compatível com PgBouncer (remove comentários, BEGIN e COMMIT)",
+        "Teste dinâmico de paridade RLS via regex em schema.prisma"
+      ],
+      "complexity": "low"
+    },
+    {
+      "name": "shared",
+      "path": "packages/shared",
+      "purpose": "Fonte única de constantes, enums, labels pt-BR e tipos de domínio compartilhados entre API, Web e Database.",
+      "primary_files": [
+        "packages/shared/src/index.ts"
+      ],
+      "functions": [],
+      "entities": [
+        {
+          "name": "DatasCBMSE",
+          "fields": [
+            {
+              "name": "dataProtocolo",
+              "type": "string | null",
+              "required": false
+            },
+            {
+              "name": "dataAnalise",
+              "type": "string | null",
+              "required": false
+            },
+            {
+              "name": "dataExigencia",
+              "type": "string | null",
+              "required": false
+            },
+            {
+              "name": "dataReanalise",
+              "type": "string | null",
+              "required": false
+            },
+            {
+              "name": "dataAprovacao",
+              "type": "string | null",
+              "required": false
+            },
+            {
+              "name": "dataVistoria",
+              "type": "string | null",
+              "required": false
+            },
+            {
+              "name": "dataEmissaoAVCB",
+              "type": "string | null",
+              "required": false
+            },
+            {
+              "name": "validadeAVCB",
+              "type": "string | null",
+              "required": false
+            }
+          ],
+          "confidence": "confirmed"
+        }
+      ],
+      "business_rules": [
+        {
+          "description": "MAX_FILE_SIZE_BYTES é fixado em 50 MB (50 * 1024 * 1024)",
+          "location": "packages/shared/src/index.ts:15",
+          "confidence": "confirmed"
+        },
+        {
+          "description": "SERVICOS_DISPONIVEIS define 12 serviços técnicos PSCIP/CBMSE",
+          "location": "packages/shared/src/index.ts:125-138",
+          "confidence": "confirmed"
+        }
+      ],
+      "dependencies": [],
+      "algorithms": [],
+      "complexity": "low"
+    }
+  ]
+}

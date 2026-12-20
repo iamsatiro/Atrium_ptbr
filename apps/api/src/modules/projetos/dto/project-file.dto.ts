@@ -1,5 +1,5 @@
 import { Transform } from "class-transformer";
-import { IsBoolean, IsEnum, IsObject, IsOptional } from "class-validator";
+import { IsBoolean, IsEnum, IsOptional } from "class-validator";
 import { FileCategory, FileUploader } from "@atrium/database";
 
 function toOptionalBoolean(value: unknown): unknown {
@@ -29,12 +29,4 @@ export class UpdateFileValidationDto {
   @IsOptional()
   @IsBoolean()
   exigeAssinatura?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  assinaturaValida?: boolean | null;
-
-  @IsOptional()
-  @IsObject()
-  relatorioValidacao?: Record<string, unknown> | null;
 }

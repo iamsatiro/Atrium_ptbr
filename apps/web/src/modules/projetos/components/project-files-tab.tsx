@@ -1,14 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   CheckCircle2,
   Download,
+  Eye,
   FileText,
   ShieldCheck,
   Trash2,
   Upload,
-  X,
   XCircle,
 } from "lucide-react";
 import {
@@ -23,10 +24,41 @@ import { Badge, EmptyState, formatDate, useConfirm, useToast } from "@/core";
 import {
   deleteProjectFile,
   projectFileDownloadUrl,
-  updateProjectFileValidation,
   uploadProjectFile,
 } from "../api";
 import type { ProjectFile } from "../types";
+import { SignatureReportModal } from "./signature-report-modal";
+
+const PdfPreviewModal = dynamic(
+  () => import("./pdf-preview-modal").then((mod) => mod.PdfPreviewModal),
+  { ssr: false },
+);
+
+type SignatureFilter = "TODAS" | "VALIDA" | "INVALIDA" | "PENDENTE" | "NAO_EXIGIDA";
+
+const SIGNATURE_FILTERS: { key: SignatureFilter; label: string }[] = [
+  { key: "TODAS", label: "Todos os status" },
+  { key: "VALIDA", label: "Válida" },
+  { key: "INVALIDA", label: "Inválida" },
+  { key: "PENDENTE", label: "Pendente" },
+  { key: "NAO_EXIGIDA", label: "Não exigida" },
+];
+
+function matchesSignatureFilter(file: ProjectFile, filter: SignatureFilter): boolean {
+  switch (filter) {
+    case "VALIDA":
+      return file.exigeAssinatura && file.assinaturaValida === true;
+    case "INVALIDA":
+      return file.exigeAssinatura && file.assinaturaValida === false;
+    case "PENDENTE":
+      return file.exigeAssinatura && file.assinaturaValida === null;
+    case "NAO_EXIGIDA":
+      return !file.exigeAssinatura;
+    case "TODAS":
+    default:
+      return true;
+  }
+}
 
 export function ProjectFilesTab({
   projectId,
@@ -42,20 +74,20 @@ export function ProjectFilesTab({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<FileCategoryValue | "TODAS">("TODAS");
+  const [signatureFilter, setSignatureFilter] = useState<SignatureFilter>("TODAS");
   const [uploadCategory, setUploadCategory] = useState<FileCategoryValue>("DOCUMENTOS");
   const [uploadBy, setUploadBy] = useState<FileUploaderValue>("INTERNO");
   const [exigeAssinatura, setExigeAssinatura] = useState(false);
   const [uploading, setUploading] = useState(false);
 
-  const [validatingFile, setValidatingFile] = useState<ProjectFile | null>(null);
-  const [valStatus, setValStatus] = useState<"pendente" | "valida" | "invalida">("pendente");
-  const [valJson, setValJson] = useState("");
-  const [savingVal, setSavingVal] = useState(false);
+  const [reportFile, setReportFile] = useState<ProjectFile | null>(null);
+  const [previewFile, setPreviewFile] = useState<ProjectFile | null>(null);
 
-  const filtered =
-    selectedCategory === "TODAS"
-      ? files
-      : files.filter((f) => f.categoria === selectedCategory);
+  const filtered = files.filter((f) => {
+    const categoryOk =
+      selectedCategory === "TODAS" || f.categoria === selectedCategory;
+    return categoryOk && matchesSignatureFilter(f, signatureFilter);
+  });
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -68,53 +100,18 @@ export function ProjectFilesTab({
         exigeAssinatura,
       });
       onChange([created, ...files]);
-      toast.success(`"${created.nomeOriginal}" enviado!`);
+      if (exigeAssinatura && created.assinaturaValida === false) {
+        toast.error(`"${created.nomeOriginal}" enviado, porém assinatura inválida.`);
+      } else if (exigeAssinatura && created.assinaturaValida === null) {
+        toast.success(`"${created.nomeOriginal}" enviado (validação pendente).`);
+      } else {
+        toast.success(`"${created.nomeOriginal}" enviado!`);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha no upload");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  const openValidationModal = (file: ProjectFile) => {
-    setValidatingFile(file);
-    if (file.assinaturaValida === true) setValStatus("valida");
-    else if (file.assinaturaValida === false) setValStatus("invalida");
-    else setValStatus("pendente");
-    setValJson(
-      file.relatorioValidacao ? JSON.stringify(file.relatorioValidacao, null, 2) : "",
-    );
-  };
-
-  const handleSaveValidation = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validatingFile) return;
-
-    let parsedReport: Record<string, unknown> | null = null;
-    if (valJson.trim()) {
-      try {
-        parsedReport = JSON.parse(valJson) as Record<string, unknown>;
-      } catch {
-        toast.error("Relatório JSON inválido.");
-        return;
-      }
-    }
-
-    setSavingVal(true);
-    try {
-      const updated = await updateProjectFileValidation(projectId, validatingFile.id, {
-        assinaturaValida:
-          valStatus === "valida" ? true : valStatus === "invalida" ? false : null,
-        relatorioValidacao: parsedReport,
-      });
-      onChange(files.map((f) => (f.id === updated.id ? updated : f)));
-      toast.success("Validação atualizada!");
-      setValidatingFile(null);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao salvar validação");
-    } finally {
-      setSavingVal(false);
     }
   };
 
@@ -133,6 +130,11 @@ export function ProjectFilesTab({
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao excluir arquivo");
     }
+  };
+
+  const handleFileUpdated = (updated: ProjectFile) => {
+    onChange(files.map((f) => (f.id === updated.id ? updated : f)));
+    setReportFile(updated);
   };
 
   return (
@@ -194,42 +196,57 @@ export function ProjectFilesTab({
             className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
           >
             <Upload size={15} />
-            {uploading ? "Enviando..." : "Selecionar e Enviar Arquivo"}
+            {uploading ? "Enviando e validando..." : "Selecionar e Enviar Arquivo"}
           </button>
         </div>
       </div>
 
-      {/* Filtro por Categoria */}
-      <div className="flex flex-wrap gap-2">
-        {(["TODAS", ...FILE_CATEGORIES] as const).map((cat) => {
-          const count =
-            cat === "TODAS"
-              ? files.length
-              : files.filter((f) => f.categoria === cat).length;
-          const active = selectedCategory === cat;
-          return (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                active
-                  ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                  : "border-[var(--border)] hover:bg-[var(--muted)]"
-              }`}
-            >
-              {cat === "TODAS" ? "Todas" : FILE_CATEGORY_LABELS[cat]} ({count})
-            </button>
-          );
-        })}
+      {/* Filtros por Categoria e Status de Assinatura (RF-08) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {(["TODAS", ...FILE_CATEGORIES] as const).map((cat) => {
+            const count =
+              cat === "TODAS"
+                ? files.length
+                : files.filter((f) => f.categoria === cat).length;
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  active
+                    ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                    : "border-[var(--border)] hover:bg-[var(--muted)]"
+                }`}
+              >
+                {cat === "TODAS" ? "Todas" : FILE_CATEGORY_LABELS[cat]} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        <select
+          aria-label="Filtrar por status da assinatura"
+          value={signatureFilter}
+          onChange={(e) => setSignatureFilter(e.target.value as SignatureFilter)}
+          className="px-3 py-1.5 text-xs border border-[var(--border)] rounded-lg bg-[var(--background)] sm:w-48"
+        >
+          {SIGNATURE_FILTERS.map((sf) => (
+            <option key={sf.key} value={sf.key}>
+              {sf.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Lista de Arquivos */}
       {filtered.length === 0 ? (
         <EmptyState
           icon={FileText}
-          title="Nenhum arquivo nesta categoria"
-          description="Envie documentos, pranchas, ofícios ou arquivos do projeto anterior."
+          title="Nenhum arquivo encontrado"
+          description="Ajuste os filtros ou envie documentos, pranchas, ofícios ou arquivos do projeto anterior."
         />
       ) : (
         <div className="border border-[var(--border)] rounded-xl overflow-x-auto">
@@ -245,142 +262,103 @@ export function ProjectFilesTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
-              {filtered.map((file) => (
-                <tr key={file.id} className="hover:bg-[var(--muted)]/30">
-                  <td className="py-3 px-4 font-medium max-w-xs truncate">
-                    {file.nomeOriginal}
-                  </td>
-                  <td className="py-3 px-4">
-                    <Badge variant="muted">{FILE_CATEGORY_LABELS[file.categoria]}</Badge>
-                  </td>
-                  <td className="py-3 px-4">
-                    <Badge variant={file.enviadoPor === "INTERNO" ? "info" : "default"}>
-                      {FILE_UPLOADER_LABELS[file.enviadoPor]}
-                    </Badge>
-                  </td>
-                  <td className="py-3 px-4">
-                    {!file.exigeAssinatura ? (
-                      <span className="text-xs text-[var(--muted-foreground)]">Não exigida</span>
-                    ) : file.assinaturaValida === true ? (
-                      <Badge variant="success" className="gap-1">
-                        <CheckCircle2 size={11} />
-                        Válida
+              {filtered.map((file) => {
+                const isPdf = file.nomeOriginal.toLowerCase().endsWith(".pdf");
+                return (
+                  <tr key={file.id} className="hover:bg-[var(--muted)]/30">
+                    <td className="py-3 px-4 font-medium max-w-xs truncate">
+                      {file.nomeOriginal}
+                    </td>
+                    <td className="py-3 px-4">
+                      <Badge variant="muted">{FILE_CATEGORY_LABELS[file.categoria]}</Badge>
+                    </td>
+                    <td className="py-3 px-4">
+                      <Badge variant={file.enviadoPor === "INTERNO" ? "info" : "default"}>
+                        {FILE_UPLOADER_LABELS[file.enviadoPor]}
                       </Badge>
-                    ) : file.assinaturaValida === false ? (
-                      <Badge variant="danger" className="gap-1">
-                        <XCircle size={11} />
-                        Inválida
-                      </Badge>
-                    ) : (
-                      <Badge variant="warning">Pendente</Badge>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-xs text-[var(--muted-foreground)]">
-                    {formatDate(file.createdAt)}
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="flex items-center justify-end gap-1">
-                      {file.exigeAssinatura && (
+                    </td>
+                    <td className="py-3 px-4">
+                      {!file.exigeAssinatura ? (
+                        <span className="text-xs text-[var(--muted-foreground)]">Não exigida</span>
+                      ) : file.assinaturaValida === true ? (
+                        <Badge variant="success" className="gap-1">
+                          <CheckCircle2 size={11} />
+                          Válida
+                        </Badge>
+                      ) : file.assinaturaValida === false ? (
+                        <Badge variant="danger" className="gap-1">
+                          <XCircle size={11} />
+                          Inválida
+                        </Badge>
+                      ) : (
+                        <Badge variant="warning">Pendente</Badge>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[var(--muted-foreground)]">
+                      {formatDate(file.createdAt)}
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center justify-end gap-1">
+                        {isPdf && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewFile(file)}
+                            className="p-1.5 rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                            title="Visualizar PDF"
+                          >
+                            <Eye size={15} />
+                          </button>
+                        )}
+                        {file.exigeAssinatura && (
+                          <button
+                            type="button"
+                            onClick={() => setReportFile(file)}
+                            className="p-1.5 rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                            title="Ver relatório de validação"
+                          >
+                            <ShieldCheck size={15} />
+                          </button>
+                        )}
+                        <a
+                          href={projectFileDownloadUrl(projectId, file.id)}
+                          className="p-1.5 rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                          title="Baixar arquivo"
+                        >
+                          <Download size={15} />
+                        </a>
                         <button
                           type="button"
-                          onClick={() => openValidationModal(file)}
-                          className="p-1.5 rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                          title="Validar assinatura / relatório"
+                          onClick={() => handleDelete(file)}
+                          className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--muted-foreground)] hover:text-red-600"
+                          title="Excluir arquivo"
                         >
-                          <ShieldCheck size={15} />
+                          <Trash2 size={15} />
                         </button>
-                      )}
-                      <a
-                        href={projectFileDownloadUrl(projectId, file.id)}
-                        className="p-1.5 rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                        title="Baixar arquivo"
-                      >
-                        <Download size={15} />
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(file)}
-                        className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--muted-foreground)] hover:text-red-600"
-                        title="Excluir arquivo"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      {/* Modal de Validação de Assinatura */}
-      {validatingFile && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setValidatingFile(null);
-          }}
-        >
-          <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl shadow-xl w-full max-w-md">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
-              <h3 className="text-sm font-semibold truncate">
-                Validação · {validatingFile.nomeOriginal}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setValidatingFile(null)}
-                className="p-1 rounded-lg hover:bg-[var(--muted)]"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <form onSubmit={handleSaveValidation} className="p-6 space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium">Status da assinatura</label>
-                <select
-                  value={valStatus}
-                  onChange={(e) =>
-                    setValStatus(e.target.value as "pendente" | "valida" | "invalida")
-                  }
-                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
-                >
-                  <option value="pendente">Pendente</option>
-                  <option value="valida">Válida</option>
-                  <option value="invalida">Inválida</option>
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium">
-                  Relatório de validação (JSON opcional)
-                </label>
-                <textarea
-                  rows={6}
-                  value={valJson}
-                  onChange={(e) => setValJson(e.target.value)}
-                  placeholder={'{\n  "signatario": "Eng. Responsável",\n  "validoAte": "2027-01-01"\n}'}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[var(--border)] rounded-lg bg-[var(--background)]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setValidatingFile(null)}
-                  className="px-4 py-2 text-sm border border-[var(--border)] rounded-lg hover:bg-[var(--muted)]"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingVal}
-                  className="px-4 py-2 text-sm bg-[var(--primary)] text-white rounded-lg font-medium hover:opacity-90 disabled:opacity-50"
-                >
-                  {savingVal ? "Salvando..." : "Salvar"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {reportFile && (
+        <SignatureReportModal
+          projectId={projectId}
+          file={reportFile}
+          onClose={() => setReportFile(null)}
+          onUpdated={handleFileUpdated}
+        />
+      )}
+
+      {previewFile && (
+        <PdfPreviewModal
+          projectId={projectId}
+          file={previewFile}
+          onClose={() => setPreviewFile(null)}
+        />
       )}
     </div>
   );

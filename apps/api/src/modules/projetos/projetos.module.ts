@@ -5,6 +5,7 @@ import { ProjectFilesController } from "./project-files.controller";
 import { ProjectFilesService } from "./project-files.service";
 import { ProjectsController } from "./projects.controller";
 import { ProjectsService } from "./projects.service";
+import { SignatureValidatorService } from "./signature/signature-validator.service";
 
 @Module({
   controllers: [
@@ -12,7 +13,17 @@ import { ProjectsService } from "./projects.service";
     ChecklistsController,
     ProjectFilesController,
   ],
-  providers: [ProjectsService, ChecklistsService, ProjectFilesService],
-  exports: [ProjectsService, ChecklistsService, ProjectFilesService],
+  providers: [
+    ProjectsService,
+    ChecklistsService,
+    ProjectFilesService,
+    SignatureValidatorService,
+  ],
+  exports: [
+    ProjectsService,
+    ChecklistsService,
+    ProjectFilesService,
+    SignatureValidatorService,
+  ],
 })
 export class ProjetosModule {}

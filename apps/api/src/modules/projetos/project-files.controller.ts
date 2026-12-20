@@ -70,6 +70,34 @@ export class ProjectFilesController {
     body.pipe(res);
   }
 
+  @Get(":fileId/preview")
+  async preview(
+    @CurrentOrg() org: FullOrganization,
+    @Param("projectId") projectId: string,
+    @Param("fileId") fileId: string,
+    @Res() res: Response,
+  ) {
+    const { body, nomeOriginal } = await this.files.preview(
+      org.id,
+      projectId,
+      fileId,
+    );
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", contentDisposition(nomeOriginal, "inline"));
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "private, no-store");
+    body.pipe(res);
+  }
+
+  @Post(":fileId/revalidate")
+  revalidate(
+    @CurrentOrg() org: FullOrganization,
+    @Param("projectId") projectId: string,
+    @Param("fileId") fileId: string,
+  ): Promise<unknown> {
+    return this.files.revalidate(org.id, projectId, fileId);
+  }
+
   @Patch(":fileId")
   updateValidation(
     @CurrentOrg() org: FullOrganization,

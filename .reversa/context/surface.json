@@ -1,0 +1,248 @@
+{
+  "generated_at": "2026-12-20T14:58:46.548Z",
+  "project_root": "C:\\Users\\Ítalo Sátiro\\OneDrive\\Brain\\01_Projetos\\Atrium",
+  "languages": [
+    {
+      "name": "TypeScript",
+      "extensions": [
+        ".ts",
+        ".tsx"
+      ],
+      "file_count": 159
+    },
+    {
+      "name": "Markdown",
+      "extensions": [
+        ".md"
+      ],
+      "file_count": 21
+    },
+    {
+      "name": "JSON",
+      "extensions": [
+        ".json"
+      ],
+      "file_count": 17
+    },
+    {
+      "name": "YAML",
+      "extensions": [
+        ".yml"
+      ],
+      "file_count": 9
+    },
+    {
+      "name": "Shell",
+      "extensions": [
+        ".sh"
+      ],
+      "file_count": 5
+    },
+    {
+      "name": "Dockerfile",
+      "extensions": [
+        ".Dockerfile"
+      ],
+      "file_count": 3
+    },
+    {
+      "name": "JavaScript",
+      "extensions": [
+        ".mjs",
+        ".js"
+      ],
+      "file_count": 3
+    },
+    {
+      "name": "Prisma",
+      "extensions": [
+        ".prisma"
+      ],
+      "file_count": 1
+    },
+    {
+      "name": "SQL",
+      "extensions": [
+        ".sql"
+      ],
+      "file_count": 1
+    },
+    {
+      "name": "CSS",
+      "extensions": [
+        ".css"
+      ],
+      "file_count": 1
+    },
+    {
+      "name": "TOML",
+      "extensions": [
+        ".toml"
+      ],
+      "file_count": 1
+    }
+  ],
+  "primary_language": "TypeScript",
+  "frameworks": [
+    {
+      "name": "NestJS",
+      "version": "11.2.7",
+      "source": "apps/api/package.json"
+    },
+    {
+      "name": "Next.js",
+      "version": "15.5.28",
+      "source": "apps/web/package.json"
+    },
+    {
+      "name": "React",
+      "version": "19.3.1",
+      "source": "apps/web/package.json"
+    },
+    {
+      "name": "Prisma",
+      "version": "6.19.3",
+      "source": "packages/database/package.json"
+    },
+    {
+      "name": "Better Auth",
+      "version": "1.7.18",
+      "source": "apps/api/package.json"
+    },
+    {
+      "name": "Tailwind CSS",
+      "version": "3.4.19",
+      "source": "apps/web/package.json"
+    },
+    {
+      "name": "Turborepo",
+      "version": "2.11.10",
+      "source": "package.json"
+    }
+  ],
+  "package_manager": "bun",
+  "entry_points": [
+    {
+      "path": "apps/api/src/main.ts",
+      "type": "server_entry"
+    },
+    {
+      "path": "apps/api/src/app.module.ts",
+      "type": "app_module"
+    },
+    {
+      "path": "apps/web/src/app/layout.tsx",
+      "type": "app_entry"
+    },
+    {
+      "path": "apps/web/src/app/page.tsx",
+      "type": "route_entry"
+    },
+    {
+      "path": "apps/web/src/middleware.ts",
+      "type": "middleware_entry"
+    },
+    {
+      "path": "apps/web/src/instrumentation.ts",
+      "type": "instrumentation_entry"
+    },
+    {
+      "path": "packages/database/src/index.ts",
+      "type": "package_entry"
+    },
+    {
+      "path": "packages/shared/src/index.ts",
+      "type": "package_entry"
+    }
+  ],
+  "config_files": [
+    "package.json",
+    "turbo.json",
+    "tsconfig.json",
+    "tsconfig.typecheck.json",
+    "eslint.config.mjs",
+    "bunfig.toml",
+    ".env.example",
+    "apps/api/nest-cli.json",
+    "apps/web/next.config.ts",
+    "apps/web/tailwind.config.ts",
+    "apps/web/postcss.config.mjs",
+    "umbrel-app-store.yml",
+    "satyr-store-satyr/umbrel-app.yml",
+    "satyr-store-satyr/docker-compose.yml",
+    "e2e/playwright.config.ts"
+  ],
+  "ci_cd": [
+    ".github/workflows/publish-satyr.yml",
+    ".github/workflows/test.yml"
+  ],
+  "docker": {
+    "dockerfile": "docker/unified.Dockerfile",
+    "compose": "docker-compose.yml",
+    "additional_dockerfiles": [
+      "docker/api.Dockerfile",
+      "docker/web.Dockerfile"
+    ],
+    "additional_compose": [
+      "docker-compose.dev.yml",
+      "docker-compose.test.yml",
+      "satyr-store-satyr/docker-compose.yml"
+    ],
+    "reverse_proxy": "docker/Caddyfile"
+  },
+  "database_hints": [
+    {
+      "path": "packages/database/prisma/schema.prisma",
+      "type": "prisma_schema"
+    },
+    {
+      "path": "packages/database/rls/enable-rls.sql",
+      "type": "rls_sql"
+    },
+    {
+      "path": "packages/database/src/seed.ts",
+      "type": "seed_script"
+    },
+    {
+      "path": "packages/database/scripts/ensure-extensions.ts",
+      "type": "extensions_script"
+    },
+    {
+      "path": "packages/database/scripts/apply-rls.ts",
+      "type": "rls_script"
+    }
+  ],
+  "test_framework": "Bun Test + Playwright",
+  "test_file_count": 8,
+  "modules": [
+    "core",
+    "projetos",
+    "crm",
+    "financeiro",
+    "database",
+    "shared"
+  ],
+  "total_files": 238,
+  "organization_suggestion": {
+    "granularity": "module",
+    "rationale": "A arquitetura do Satyr esta explicitamente organizada em core/ e modules/ (projetos, crm, financeiro) tanto em apps/api/src quanto em apps/web/src, alem dos pacotes database e shared.",
+    "signals": [
+      {
+        "type": "top_level_domain_folders",
+        "evidence": [
+          "apps/api/src/core/",
+          "apps/api/src/modules/projetos/",
+          "apps/api/src/modules/crm/",
+          "apps/api/src/modules/financeiro/",
+          "apps/web/src/core/",
+          "apps/web/src/modules/projetos/",
+          "apps/web/src/modules/crm/",
+          "apps/web/src/modules/financeiro/",
+          "packages/database/",
+          "packages/shared/"
+        ]
+      }
+    ],
+    "features": []
+  }
+}

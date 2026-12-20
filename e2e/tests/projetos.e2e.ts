@@ -30,8 +30,9 @@ test.describe("Módulo Projetos - PSCIP / CBMSE", () => {
     await page.getByRole("button", { name: /Marcar item como concluído/i }).first().click();
     await expect(page.getByText(/1 de/)).toBeVisible();
 
-    // Arquivos
+    // Arquivos com validação automática (PDF sem assinatura -> Inválida)
     await page.getByRole("button", { name: /Arquivos/i }).click();
+    await page.getByLabel(/Exige assinatura digital/i).check();
     const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles({
       name: "memorial-teste.pdf",
@@ -39,6 +40,23 @@ test.describe("Módulo Projetos - PSCIP / CBMSE", () => {
       buffer: Buffer.from("%PDF-1.4 test content"),
     });
     await expect(page.getByText("memorial-teste.pdf")).toBeVisible();
+    await expect(page.getByText("Inválida")).toBeVisible();
+
+    // Filtro combinável por status da assinatura (RF-08)
+    await page.getByLabel("Filtrar por status da assinatura").selectOption("INVALIDA");
+    await expect(page.getByText("memorial-teste.pdf")).toBeVisible();
+    await page.getByLabel("Filtrar por status da assinatura").selectOption("VALIDA");
+    await expect(page.getByText("memorial-teste.pdf")).not.toBeVisible();
+    await page.getByLabel("Filtrar por status da assinatura").selectOption("TODAS");
+
+    // Modal somente leitura do relatório (sem textarea/select manual)
+    await page.getByTitle("Ver relatório de validação").first().click();
+    await expect(page.getByRole("button", { name: /Revalidar assinatura/i })).toBeVisible();
+    await expect(page.getByRole("dialog").locator("textarea")).toHaveCount(0);
+    await page.getByLabel("Fechar relatório").click();
+
+    // Botão de pré-visualização inline PDF disponível
+    await expect(page.getByTitle("Visualizar PDF").first()).toBeVisible();
 
     await page.getByTitle("Excluir arquivo").first().click();
     await page.getByRole("dialog").getByRole("button", { name: /Excluir/i }).click();

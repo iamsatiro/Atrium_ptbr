@@ -145,13 +145,21 @@ export function updateProjectFileValidation(
   fileId: string,
   data: {
     exigeAssinatura?: boolean;
-    assinaturaValida?: boolean | null;
-    relatorioValidacao?: Record<string, unknown> | null;
   },
 ): Promise<ProjectFile> {
   return apiFetch<ProjectFile>(`/projetos/${projectId}/files/${fileId}`, {
     method: "PATCH",
     body: JSON.stringify(data),
+  });
+}
+
+export function revalidateProjectFile(
+  projectId: string,
+  fileId: string,
+): Promise<ProjectFile> {
+  return apiFetch<ProjectFile>(`/projetos/${projectId}/files/${fileId}/revalidate`, {
+    method: "POST",
+    body: JSON.stringify({}),
   });
 }
 
@@ -167,4 +175,8 @@ export function deleteProjectFile(
 
 export function projectFileDownloadUrl(projectId: string, fileId: string): string {
   return `${API_URL}/api/projetos/${projectId}/files/${fileId}/download`;
+}
+
+export function projectFilePreviewUrl(projectId: string, fileId: string): string {
+  return `${API_URL}/api/projetos/${projectId}/files/${fileId}/preview`;
 }

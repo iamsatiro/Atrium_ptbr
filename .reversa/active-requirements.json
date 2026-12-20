@@ -1,0 +1,10 @@
+{
+  "schema-version": 1,
+  "feature-dir": "_reversa_forward/002-status-cbmse-e-auditoria",
+  "feature-id": "002",
+  "short-name": "status-cbmse-e-auditoria",
+  "started-at": "2026-12-20T19:20:00.000Z",
+  "current-stage": "requirements",
+  "stages-completed": [],
+  "paused-features": []
+}

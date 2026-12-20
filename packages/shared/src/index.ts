@@ -149,3 +149,111 @@ export interface DatasCBMSE {
   dataEmissaoAVCB?: string | null;
   validadeAVCB?: string | null;
 }
+
+// ─── Validação Automática de Assinatura Digital em PDF (Feature 001) ───
+
+export const CERTIFICATE_ORIGINS = [
+  "ICP-BRASIL",
+  "GOV_BR",
+  "DESCONHECIDA",
+] as const;
+
+export type CertificateOrigin = (typeof CERTIFICATE_ORIGINS)[number];
+
+export const CERTIFICATE_ORIGIN_LABELS: Record<CertificateOrigin, string> = {
+  "ICP-BRASIL": "ICP-Brasil",
+  GOV_BR: "gov.br",
+  DESCONHECIDA: "Desconhecida",
+};
+
+export const REVOCATION_STATUSES = [
+  "GOOD",
+  "REVOKED",
+  "UNAVAILABLE",
+  "NOT_CHECKED",
+] as const;
+
+export type RevocationStatus = (typeof REVOCATION_STATUSES)[number];
+
+export const REVOCATION_STATUS_LABELS: Record<RevocationStatus, string> = {
+  GOOD: "Não revogado",
+  REVOKED: "Revogado",
+  UNAVAILABLE: "Indisponível",
+  NOT_CHECKED: "Não verificado",
+};
+
+export const TIMESTAMP_STATUSES = [
+  "VALID",
+  "INVALID",
+  "MISSING",
+  "UNAVAILABLE",
+] as const;
+
+export type TimestampStatus = (typeof TIMESTAMP_STATUSES)[number];
+
+export const TIMESTAMP_STATUS_LABELS: Record<TimestampStatus, string> = {
+  VALID: "Válido",
+  INVALID: "Inválido",
+  MISSING: "Ausente",
+  UNAVAILABLE: "Indisponível",
+};
+
+export type ValidationErrorCode =
+  | "UNSUPPORTED_FORMAT"
+  | "NO_SIGNATURES"
+  | "CORRUPTED_PDF"
+  | "ENCRYPTED_PDF"
+  | "BYTE_RANGE_MISMATCH"
+  | "INVALID_CRYPTO_SIGNATURE"
+  | "UNTRUSTED_CHAIN"
+  | "CERTIFICATE_EXPIRED"
+  | "CERTIFICATE_REVOKED"
+  | "REVOCATION_UNAVAILABLE"
+  | "TIMESTAMP_MISSING"
+  | "TIMESTAMP_INVALID"
+  | "VALIDATION_TIMEOUT"
+  | "MULTIPLE_SIGNERS_FAILED";
+
+export interface PdfSignerReport {
+  index: number;
+  commonName: string;
+  document?: string | null;
+  issuer: string;
+  serialNumber: string;
+  origin: CertificateOrigin;
+  signedAt?: string | null;
+  validFrom: string;
+  validTo: string;
+  byteRangeIntact: boolean;
+  cryptoValid: boolean;
+  chainValid: boolean;
+  withinValidityWindow: boolean;
+  revocationStatus: RevocationStatus;
+  revocationMethod?: "OCSP" | "CRL" | null;
+  revocationCheckedAt?: string | null;
+  revocationDetails?: string | null;
+  timestampStatus: TimestampStatus;
+  timestampTime?: string | null;
+  timestampAuthority?: string | null;
+  signatureValid: boolean;
+  errors: { code: ValidationErrorCode; message: string }[];
+}
+
+export interface PdfValidationReport {
+  schemaVersion: 1;
+  mode: "STRICT_ONLINE";
+  checkedAt: string;
+  durationMs: number;
+  overallStatus: "VALID" | "INVALID" | "PENDING";
+  totalSignatures: number;
+  validSignatures: number;
+  errorCode?: ValidationErrorCode | null;
+  summary: string;
+  signers: PdfSignerReport[];
+}
+
+export function isStructuredPdfReport(value: unknown): value is PdfValidationReport {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return candidate.schemaVersion === 1 && Array.isArray(candidate.signers);
+}

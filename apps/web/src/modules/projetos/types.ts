@@ -2,6 +2,7 @@ import type {
   DatasCBMSE,
   FileCategoryValue,
   FileUploaderValue,
+  PdfValidationReport,
   TemplateTypeValue,
 } from "@atrium/shared";
 
@@ -30,7 +31,7 @@ export interface ProjectFile {
   enviadoPor: FileUploaderValue;
   exigeAssinatura: boolean;
   assinaturaValida: boolean | null;
-  relatorioValidacao: Record<string, unknown> | null;
+  relatorioValidacao: PdfValidationReport | Record<string, unknown> | null;
   createdAt: string;
 }
 

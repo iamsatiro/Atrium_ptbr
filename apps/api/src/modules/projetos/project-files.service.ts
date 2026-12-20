@@ -7,9 +7,11 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { createReadStream } from "fs";
+import { readFile } from "fs/promises";
 import { extname } from "path";
 import { Readable } from "stream";
 import { Prisma, type FileCategory } from "@atrium/database";
+import { MAX_FILE_SIZE_BYTES } from "@atrium/shared";
 import {
   BLOCKED_EXTENSIONS,
   PrismaService,
@@ -21,6 +23,25 @@ import type {
   UpdateFileValidationDto,
   UploadProjectFileDto,
 } from "./dto/project-file.dto";
+import { SignatureValidatorService } from "./signature/signature-validator.service";
+
+async function readStreamToBuffer(
+  stream: Readable,
+  maxBytes = MAX_FILE_SIZE_BYTES,
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of stream) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+    total += buf.length;
+    if (total > maxBytes) {
+      stream.destroy();
+      throw new BadRequestException("Arquivo excede o limite permitido para validação");
+    }
+    chunks.push(buf);
+  }
+  return Buffer.concat(chunks);
+}
 
 @Injectable()
 export class ProjectFilesService {
@@ -29,6 +50,7 @@ export class ProjectFilesService {
   constructor(
     private prisma: PrismaService,
     @Inject(STORAGE_PROVIDER) private storage: StorageProvider,
+    private signatureValidator: SignatureValidatorService,
   ) {}
 
   private async assertProjectInOrg(organizationId: string, projectId: string) {
@@ -82,6 +104,22 @@ export class ProjectFilesService {
 
     await this.storage.upload(storageKey, body, file.size, contentType);
 
+    const exigeAssinatura = dto.exigeAssinatura ?? false;
+    let assinaturaValida: boolean | null = null;
+    let relatorioValidacao: Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined;
+
+    if (exigeAssinatura) {
+      const pdfBuffer = file.path
+        ? await readFile(file.path)
+        : Buffer.from(file.buffer ?? []);
+      const result = await this.signatureValidator.validateBuffer(
+        pdfBuffer,
+        file.originalname || safeName,
+      );
+      assinaturaValida = result.assinaturaValida;
+      relatorioValidacao = result.relatorioValidacao as unknown as Prisma.InputJsonValue;
+    }
+
     return this.prisma.projectFile.create({
       data: {
         projectId,
@@ -89,7 +127,9 @@ export class ProjectFilesService {
         nomeOriginal: file.originalname || safeName,
         caminhoArquivo: storageKey,
         enviadoPor: dto.enviadoPor ?? "INTERNO",
-        exigeAssinatura: dto.exigeAssinatura ?? false,
+        exigeAssinatura,
+        assinaturaValida,
+        ...(relatorioValidacao !== undefined ? { relatorioValidacao } : {}),
       },
     });
   }
@@ -109,6 +149,26 @@ export class ProjectFilesService {
     };
   }
 
+  async preview(organizationId: string, projectId: string, fileId: string) {
+    await this.assertProjectInOrg(organizationId, projectId);
+    const record = await this.prisma.projectFile.findFirst({
+      where: { id: fileId, projectId },
+    });
+    if (!record) {
+      throw new NotFoundException("Arquivo não encontrado");
+    }
+    if (extname(record.nomeOriginal || "").toLowerCase() !== ".pdf") {
+      throw new BadRequestException(
+        "Pré-visualização inline disponível apenas para arquivos PDF",
+      );
+    }
+    const { body } = await this.storage.download(record.caminhoArquivo);
+    return {
+      body,
+      nomeOriginal: record.nomeOriginal,
+    };
+  }
+
   async updateValidation(
     organizationId: string,
     projectId: string,
@@ -118,10 +178,30 @@ export class ProjectFilesService {
     await this.assertProjectInOrg(organizationId, projectId);
     const record = await this.prisma.projectFile.findFirst({
       where: { id: fileId, projectId },
-      select: { id: true },
     });
     if (!record) {
       throw new NotFoundException("Arquivo não encontrado");
+    }
+
+    const turningOnSignature =
+      dto.exigeAssinatura === true && record.exigeAssinatura === false;
+
+    if (turningOnSignature) {
+      const { body } = await this.storage.download(record.caminhoArquivo);
+      const buffer = await readStreamToBuffer(body);
+      const result = await this.signatureValidator.validateBuffer(
+        buffer,
+        record.nomeOriginal,
+        { fileId: record.id },
+      );
+      return this.prisma.projectFile.update({
+        where: { id: fileId },
+        data: {
+          exigeAssinatura: true,
+          assinaturaValida: result.assinaturaValida,
+          relatorioValidacao: result.relatorioValidacao as unknown as Prisma.InputJsonValue,
+        },
+      });
     }
 
     return this.prisma.projectFile.update({
@@ -130,17 +210,35 @@ export class ProjectFilesService {
         ...(dto.exigeAssinatura !== undefined
           ? { exigeAssinatura: dto.exigeAssinatura }
           : {}),
-        ...(dto.assinaturaValida !== undefined
-          ? { assinaturaValida: dto.assinaturaValida }
-          : {}),
-        ...(dto.relatorioValidacao !== undefined
-          ? {
-              relatorioValidacao:
-                dto.relatorioValidacao === null
-                  ? Prisma.JsonNull
-                  : (dto.relatorioValidacao as Prisma.InputJsonValue),
-            }
-          : {}),
+      },
+    });
+  }
+
+  async revalidate(organizationId: string, projectId: string, fileId: string) {
+    await this.assertProjectInOrg(organizationId, projectId);
+    const record = await this.prisma.projectFile.findFirst({
+      where: { id: fileId, projectId },
+    });
+    if (!record) {
+      throw new NotFoundException("Arquivo não encontrado");
+    }
+    if (!record.exigeAssinatura) {
+      throw new BadRequestException("Este arquivo não exige assinatura digital");
+    }
+
+    const { body } = await this.storage.download(record.caminhoArquivo);
+    const buffer = await readStreamToBuffer(body);
+    const result = await this.signatureValidator.validateBuffer(
+      buffer,
+      record.nomeOriginal,
+      { fileId: record.id },
+    );
+
+    return this.prisma.projectFile.update({
+      where: { id: fileId },
+      data: {
+        assinaturaValida: result.assinaturaValida,
+        relatorioValidacao: result.relatorioValidacao as unknown as Prisma.InputJsonValue,
       },
     });
   }
