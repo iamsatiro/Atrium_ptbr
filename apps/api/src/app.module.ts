@@ -14,6 +14,7 @@ import {
 import { CadastrosModule } from "./modules/cadastros";
 import { CrmModule } from "./modules/crm";
 import { FinanceiroModule } from "./modules/financeiro";
+import { PortalModule } from "./modules/portal";
 import { ProjetosModule } from "./modules/projetos";
 import { UsuariosModule } from "./modules/usuarios";
 
@@ -53,6 +54,7 @@ import { UsuariosModule } from "./modules/usuarios";
     FinanceiroModule,
     ProjetosModule,
     UsuariosModule,
+    PortalModule,
   ],
   providers: [
     {

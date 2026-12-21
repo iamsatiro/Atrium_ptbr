@@ -47,6 +47,14 @@ export class UploadProjectFileDto {
   @IsString()
   @IsIn(DOCUMENT_STATUSES)
   statusDocumento?: DocumentStatusValue;
+
+  @IsOptional()
+  @IsString()
+  requiredDocumentId?: string;
+
+  @IsOptional()
+  @IsString()
+  parentFileId?: string;
 }
 
 export class UpdateFileValidationDto {

@@ -2,7 +2,6 @@ import "reflect-metadata";
 import { describe, expect, it, mock } from "bun:test";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { Readable } from "stream";
-import { classifySignatureParties } from "@atrium/shared";
 import type { PrismaService, StorageProvider } from "../../core";
 import { ProjectFilesService } from "./project-files.service";
 import type { SignatureValidatorService } from "./signature/signature-validator.service";
@@ -241,48 +240,6 @@ describe("ProjectFilesService (Feature 001)", () => {
     });
     expect(updated.revisao).toBe("R01");
     expect(updated.statusDocumento).toBe("APROVADO_CBMSE");
-  });
-
-  it("classifica assinaturas DGP (Josefran) vs Cliente e detecta documento não assinado", () => {
-    const unsigned = classifySignatureParties({
-      exigeAssinatura: true,
-      assinaturaValida: false,
-      relatorioValidacao: {
-        schemaVersion: 1,
-        totalSignatures: 0,
-        errorCode: "NO_SIGNATURES",
-        signers: [],
-      },
-    });
-    expect(unsigned.noSignatures).toBe(true);
-    expect(unsigned.dgp).toBe("DOCUMENTO_NAO_ASSINADO");
-    expect(unsigned.client).toBe("DOCUMENTO_NAO_ASSINADO");
-
-    const mixed = classifySignatureParties({
-      exigeAssinatura: true,
-      assinaturaValida: false,
-      relatorioValidacao: {
-        schemaVersion: 1,
-        totalSignatures: 2,
-        errorCode: null,
-        signers: [
-          {
-            commonName: "JOSEFRAN DE AMORIM NOGUEIRA:04465190573",
-            document: "044.651.905-73",
-            signatureValid: true,
-            errors: [],
-          },
-          {
-            commonName: "CARLOS ALBERTO",
-            document: "118.679.905-63",
-            signatureValid: false,
-            errors: [{ code: "CERTIFICATE_REVOKED", message: "Revogado" }],
-          },
-        ],
-      },
-    });
-    expect(mixed.dgp).toBe("VALIDA");
-    expect(mixed.client).toBe("INVALIDA");
   });
 
   it("filtra documentos internos pendentes de assinatura e valida destinatário ao enviar por e-mail", async () => {

@@ -7,6 +7,7 @@ import {
 import { randomUUID } from "crypto";
 import { Prisma } from "@atrium/database";
 import {
+  resolveContractBillingAccess,
   resolveEffectivePermissions,
   type AccessLevel,
 } from "@atrium/shared";
@@ -50,17 +51,26 @@ export class UsuariosService {
       (profile?.customPermissions as Partial<Record<string, AccessLevel>> | undefined) ??
       null;
 
+    const permissions = resolveEffectivePermissions(
+      role,
+      groupPermissions,
+      customPermissions,
+      profile?.accessMode ?? "GROUP",
+    );
+    const contractBilling = resolveContractBillingAccess({
+      role,
+      groupName: profile?.group?.name ?? null,
+      effectivePermissions: permissions,
+    });
+
     return {
       role,
       accessMode: profile?.accessMode ?? "GROUP",
       groupId: profile?.groupId ?? null,
       groupName: profile?.group?.name ?? null,
-      permissions: resolveEffectivePermissions(
-        role,
-        groupPermissions,
-        customPermissions,
-        profile?.accessMode ?? "GROUP",
-      ),
+      permissions,
+      canAccessContractBilling: contractBilling.canView,
+      canEditContractBilling: contractBilling.canEdit,
     };
   }
 

@@ -81,13 +81,26 @@ function parseBooleanDefaultTrue(raw: string): boolean {
 function normalizeProjectRelations<
   T extends {
     valorDae?: unknown;
+    contratoArquivoNome?: unknown;
+    contratoArquivoCaminho?: unknown;
+    pagamentoValorTotal?: unknown;
+    pagamentoCondicoes?: unknown;
     tagLinks?: Array<{ tag: { id: string; name: string; color: string; active: boolean } }>;
     serviceLinks?: Array<{
       service: { id: string; name: string; active: boolean; sortOrder: number };
     }>;
   },
 >(project: T) {
-  const { tagLinks, serviceLinks, valorDae, ...rest } = project;
+  const {
+    tagLinks,
+    serviceLinks,
+    valorDae,
+    contratoArquivoNome: _cn,
+    contratoArquivoCaminho: _cp,
+    pagamentoValorTotal: _pv,
+    pagamentoCondicoes: _pc,
+    ...rest
+  } = project;
   return {
     ...rest,
     valorDae: valorDae === null || valorDae === undefined ? null : Number(valorDae),
@@ -206,6 +219,9 @@ export class ProjectsService {
         },
         files: {
           orderBy: { createdAt: "desc" },
+        },
+        requiredDocuments: {
+          orderBy: { ordem: "asc" },
         },
       },
     });
@@ -338,12 +354,17 @@ export class ProjectsService {
           numeroProcessoAtual: dto.numeroProcessoAtual?.trim() || null,
           processoAnterior: dto.processoAnterior?.trim() || null,
           classificacao: dto.classificacao?.trim() || null,
+          subclassificacao: dto.subclassificacao?.trim() || null,
           lotacao: dto.lotacao ?? null,
           pavimentos: dto.pavimentos ?? null,
           altura: dto.altura ?? null,
           area: dto.area ?? null,
+          areaConstruida: dto.areaConstruida ?? null,
+          areaAnalise: dto.areaAnalise ?? null,
           cargaIncendio: dto.cargaIncendio ?? null,
           valorDae: dto.valorDae ?? null,
+          daeVencimento: dto.daeVencimento ? new Date(dto.daeVencimento) : null,
+          daeStatus: dto.daeStatus ?? "PENDENTE",
           riscosEspeciais: dto.riscosEspeciais?.trim() || null,
           observacoes: dto.observacoes?.trim() || null,
           sameAddressAsClient,
@@ -450,12 +471,21 @@ export class ProjectsService {
         ...(dto.classificacao !== undefined
           ? { classificacao: dto.classificacao?.trim() || null }
           : {}),
+        ...(dto.subclassificacao !== undefined
+          ? { subclassificacao: dto.subclassificacao?.trim() || null }
+          : {}),
         ...(dto.lotacao !== undefined ? { lotacao: dto.lotacao } : {}),
         ...(dto.pavimentos !== undefined ? { pavimentos: dto.pavimentos } : {}),
         ...(dto.altura !== undefined ? { altura: dto.altura } : {}),
         ...(dto.area !== undefined ? { area: dto.area } : {}),
+        ...(dto.areaConstruida !== undefined ? { areaConstruida: dto.areaConstruida } : {}),
+        ...(dto.areaAnalise !== undefined ? { areaAnalise: dto.areaAnalise } : {}),
         ...(dto.cargaIncendio !== undefined ? { cargaIncendio: dto.cargaIncendio } : {}),
         ...(dto.valorDae !== undefined ? { valorDae: dto.valorDae } : {}),
+        ...(dto.daeVencimento !== undefined
+          ? { daeVencimento: dto.daeVencimento ? new Date(dto.daeVencimento) : null }
+          : {}),
+        ...(dto.daeStatus !== undefined ? { daeStatus: dto.daeStatus } : {}),
         ...(dto.riscosEspeciais !== undefined
           ? { riscosEspeciais: dto.riscosEspeciais?.trim() || null }
           : {}),

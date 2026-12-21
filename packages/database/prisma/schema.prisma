@@ -27,6 +27,9 @@ model User {
   crmLeads            CrmLead[]
   crmOpportunities    CrmOpportunity[]
   crmActivities       CrmActivity[]
+  portalAccounts      ClientPortalAccount[]
+  portalMagicLinks    ClientMagicLink[]
+  portalSessions      ClientPortalSession[]
 
   @@map("user")
 }
@@ -105,6 +108,11 @@ model Organization {
   crmLeads             CrmLead[]
   crmOpportunities     CrmOpportunity[]
   crmActivities        CrmActivity[]
+  portalAccounts       ClientPortalAccount[]
+  portalMagicLinks     ClientMagicLink[]
+  portalSessions       ClientPortalSession[]
+  requiredDocuments    ProjectRequiredDocument[]
+  projectInstallments  ProjectInstallment[]
 
   @@map("organization")
 }
@@ -201,9 +209,12 @@ model Client {
   contracts     Contract[]
   projects      Project[]
   contacts      ClientContact[]
-  leads         CrmLead[]
-  opportunities CrmOpportunity[]
-  activities    CrmActivity[]
+  leads          CrmLead[]
+  opportunities  CrmOpportunity[]
+  activities     CrmActivity[]
+  portalAccounts ClientPortalAccount[]
+  magicLinks     ClientMagicLink[]
+  portalSessions ClientPortalSession[]
 
   @@index([organizationId])
   @@index([cnpj])
@@ -264,14 +275,23 @@ model Project {
   clientStatus          String       @default("EM_ANDAMENTO")
   numeroProcessoAtual   String?
   processoAnterior      String?
-  classificacao         String?
-  lotacao               Int?
-  pavimentos            Int?
-  altura                Float?
-  area                  Float?
-  cargaIncendio         Float?
-  valorDae              Decimal?     @db.Decimal(12, 2)
-  riscosEspeciais       String?
+  classificacao          String?
+  subclassificacao       String?
+  lotacao                Int?
+  pavimentos             Int?
+  altura                 Float?
+  area                   Float?
+  areaConstruida         Float?
+  areaAnalise            Float?
+  cargaIncendio          Float?
+  valorDae               Decimal?     @db.Decimal(12, 2)
+  daeVencimento          DateTime?
+  daeStatus              String       @default("PENDENTE")
+  contratoArquivoNome    String?
+  contratoArquivoCaminho String?
+  pagamentoValorTotal    Decimal?     @db.Decimal(12, 2)
+  pagamentoCondicoes     String?
+  riscosEspeciais        String?
   observacoes           String?
   sameAddressAsClient   Boolean      @default(true)
   edificacaoCep         String?
@@ -291,9 +311,12 @@ model Project {
   responsibleUser User?                @relation("ProjectResponsible", fields: [responsibleUserId], references: [id], onDelete: SetNull)
   checklistGroups ChecklistGroup[]
   files           ProjectFile[]
-  tagLinks        ProjectTagLink[]
-  serviceLinks    ProjectServiceLink[]
-  comments        ProjectComment[]
+  tagLinks          ProjectTagLink[]
+  serviceLinks      ProjectServiceLink[]
+  comments          ProjectComment[]
+  requiredDocuments ProjectRequiredDocument[]
+  installments      ProjectInstallment[]
+  magicLinks        ClientMagicLink[]
 
   @@index([organizationId])
   @@index([clientId])
@@ -343,11 +366,16 @@ model ProjectFile {
   tipoDocumento      String?
   statusDocumento    String?
   reviewFlags        Json?
+  requiredDocumentId String?
+  parentFileId       String?
   createdAt          DateTime     @default(now())
 
-  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project          Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  requiredDocument ProjectRequiredDocument? @relation(fields: [requiredDocumentId], references: [id], onDelete: SetNull)
 
   @@index([projectId, categoria])
+  @@index([requiredDocumentId])
+  @@index([parentFileId])
   @@map("project_file")
 }
 
@@ -561,4 +589,107 @@ model CrmActivity {
 
   @@index([organizationId, concluida])
   @@map("crm_activity")
+}
+
+// ─── Módulo: Portal do Cliente & Contrato/Pagamento ───
+
+model ClientPortalAccount {
+  id             String   @id @default(cuid())
+  organizationId String
+  clientId       String
+  userId         String
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, clientId, userId])
+  @@index([organizationId, userId])
+  @@map("client_portal_account")
+}
+
+model ClientMagicLink {
+  id              String    @id @default(cuid())
+  organizationId  String
+  clientId        String
+  projectId       String?
+  userId          String
+  email           String
+  tokenHash       String    @unique
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  lastUsedAt      DateTime?
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, clientId])
+  @@index([tokenHash])
+  @@map("client_magic_link")
+}
+
+model ClientPortalSession {
+  id             String    @id @default(cuid())
+  organizationId String
+  clientId       String
+  userId         String
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, clientId])
+  @@index([userId])
+  @@map("client_portal_session")
+}
+
+model ProjectRequiredDocument {
+  id             String   @id @default(cuid())
+  organizationId String
+  projectId      String
+  titulo         String
+  tipoDocumento  String?
+  obrigatorio    Boolean  @default(true)
+  ordem          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  files        ProjectFile[]
+
+  @@index([organizationId, projectId, ordem])
+  @@map("project_required_document")
+}
+
+model ProjectInstallment {
+  id             String   @id @default(cuid())
+  organizationId String
+  projectId      String
+  descricao      String
+  vencimento     DateTime
+  valor          Decimal  @db.Decimal(12, 2)
+  status         String   @default("PENDENTE")
+  ordem          Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, projectId, ordem])
+  @@map("project_installment")
 }

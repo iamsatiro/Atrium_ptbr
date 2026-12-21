@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   AlertTriangle,
@@ -17,7 +17,6 @@ import {
   XCircle,
 } from "lucide-react";
 import {
-  classifySignatureParties,
   DOCUMENT_STATUSES,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPES,
@@ -29,17 +28,19 @@ import {
   type FileCategoryValue,
   type FileReviewFlag,
   type FileUploaderValue,
-  type PartySignatureStatus,
 } from "@atrium/shared";
 import { Badge, EmptyState, formatDate, useConfirm, useToast } from "@/core";
 import {
+  createRequiredDocument,
   deleteProjectFile,
+  deleteRequiredDocument,
+  listRequiredDocuments,
   projectFileDownloadUrl,
   sendProjectFilesForSignature,
   updateProjectFileValidation,
   uploadProjectFile,
 } from "../api";
-import type { ProjectClientRef, ProjectFile } from "../types";
+import type { ProjectClientRef, ProjectFile, ProjectRequiredDocument } from "../types";
 import { SignatureReportModal } from "./signature-report-modal";
 
 const PdfPreviewModal = dynamic(
@@ -47,67 +48,29 @@ const PdfPreviewModal = dynamic(
   { ssr: false },
 );
 
-type SignatureFilter =
-  | "TODAS"
-  | "VALIDA"
-  | "INVALIDA"
-  | "PENDENTE"
-  | "NAO_ASSINADO"
-  | "NAO_EXIGIDA";
+type SignatureFilter = "TODAS" | "VALIDA" | "INVALIDA" | "PENDENTE" | "NAO_EXIGIDA";
 
 const SIGNATURE_FILTERS: { key: SignatureFilter; label: string }[] = [
   { key: "TODAS", label: "Todos os status" },
   { key: "VALIDA", label: "Válida" },
   { key: "INVALIDA", label: "Inválida" },
   { key: "PENDENTE", label: "Pendente" },
-  { key: "NAO_ASSINADO", label: "Documento não assinado" },
   { key: "NAO_EXIGIDA", label: "Não exigida" },
 ];
 
 function matchesSignatureFilter(file: ProjectFile, filter: SignatureFilter): boolean {
-  const parties = classifySignatureParties(file);
   switch (filter) {
     case "VALIDA":
       return file.exigeAssinatura && file.assinaturaValida === true;
     case "INVALIDA":
-      return file.exigeAssinatura && file.assinaturaValida === false && !parties.noSignatures;
+      return file.exigeAssinatura && file.assinaturaValida === false;
     case "PENDENTE":
       return file.exigeAssinatura && file.assinaturaValida === null;
-    case "NAO_ASSINADO":
-      return file.exigeAssinatura && parties.noSignatures;
     case "NAO_EXIGIDA":
       return !file.exigeAssinatura;
     case "TODAS":
     default:
       return true;
-  }
-}
-
-function renderPartyBadge(status: PartySignatureStatus) {
-  switch (status) {
-    case "NAO_EXIGIDA":
-      return <span className="text-xs text-[var(--muted-foreground)]">Não exigida</span>;
-    case "DOCUMENTO_NAO_ASSINADO":
-      return <Badge variant="warning">Documento não assinado</Badge>;
-    case "AGUARDANDO":
-      return <Badge variant="muted">Não assinado</Badge>;
-    case "VALIDA":
-      return (
-        <Badge variant="success" className="gap-1">
-          <CheckCircle2 size={11} />
-          Válida
-        </Badge>
-      );
-    case "INVALIDA":
-      return (
-        <Badge variant="danger" className="gap-1">
-          <XCircle size={11} />
-          Inválida
-        </Badge>
-      );
-    case "PENDENTE":
-    default:
-      return <Badge variant="warning">Pendente</Badge>;
   }
 }
 
@@ -140,6 +103,48 @@ export function ProjectFilesTab({
 
   const [reportFile, setReportFile] = useState<ProjectFile | null>(null);
   const [previewFile, setPreviewFile] = useState<ProjectFile | null>(null);
+  const [requiredDocs, setRequiredDocs] = useState<ProjectRequiredDocument[]>([]);
+  const [newReqTitle, setNewReqTitle] = useState("");
+  const [newReqType, setNewReqType] = useState("");
+  const [addingReq, setAddingReq] = useState(false);
+
+  useEffect(() => {
+    listRequiredDocuments(projectId)
+      .then(setRequiredDocs)
+      .catch(() => {
+        // silent fallback
+      });
+  }, [projectId]);
+
+  const handleAddRequiredDoc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newReqTitle.trim()) return;
+    setAddingReq(true);
+    try {
+      const created = await createRequiredDocument(projectId, {
+        titulo: newReqTitle.trim(),
+        tipoDocumento: newReqType || null,
+        obrigatorio: true,
+      });
+      setRequiredDocs((prev) => [...prev, created]);
+      setNewReqTitle("");
+      setNewReqType("");
+      toast.success("Documento mínimo adicionado");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao adicionar documento mínimo");
+    } finally {
+      setAddingReq(false);
+    }
+  };
+
+  const handleDeleteRequiredDoc = async (docId: string) => {
+    try {
+      await deleteRequiredDocument(projectId, docId);
+      setRequiredDocs((prev) => prev.filter((d) => d.id !== docId));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao remover documento mínimo");
+    }
+  };
 
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [emailTo, setEmailTo] = useState(client?.responsavelEmail ?? "");
@@ -405,6 +410,76 @@ export function ProjectFilesTab({
         </select>
       </div>
 
+      {/* Documentação Mínima do Projeto (visível no Portal do Cliente) */}
+      <div className="border border-[var(--border)] rounded-xl p-4 space-y-3 bg-[var(--card)]">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold">Documentação Mínima (Portal do Cliente)</h3>
+            <p className="text-xs text-[var(--muted-foreground)]">
+              Lista de documentos solicitados ao cliente no portal.
+            </p>
+          </div>
+          <span className="text-xs text-[var(--muted-foreground)]">
+            {requiredDocs.length} {requiredDocs.length === 1 ? "item" : "itens"}
+          </span>
+        </div>
+
+        <form onSubmit={handleAddRequiredDoc} className="flex flex-wrap gap-2">
+          <input
+            type="text"
+            value={newReqTitle}
+            onChange={(e) => setNewReqTitle(e.target.value)}
+            placeholder="Ex: Procuração assinada, Contrato social..."
+            className="flex-1 min-w-[200px] px-3 py-1.5 text-xs border border-[var(--border)] rounded-lg bg-[var(--background)]"
+          />
+          <select
+            value={newReqType}
+            onChange={(e) => setNewReqType(e.target.value)}
+            className="px-3 py-1.5 text-xs border border-[var(--border)] rounded-lg bg-[var(--background)]"
+          >
+            <option value="">Tipo (opcional)</option>
+            {DOCUMENT_TYPES.map((dt) => (
+              <option key={dt} value={dt}>
+                {dt}
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={addingReq || !newReqTitle.trim()}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
+          >
+            {addingReq ? "Adicionando..." : "+ Adicionar"}
+          </button>
+        </form>
+
+        {requiredDocs.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {requiredDocs.map((doc) => (
+              <span
+                key={doc.id}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)]"
+              >
+                <span>{doc.titulo}</span>
+                {doc.tipoDocumento && (
+                  <span className="text-[10px] text-[var(--muted-foreground)]">
+                    ({doc.tipoDocumento})
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDeleteRequiredDoc(doc.id)}
+                  className="text-[var(--muted-foreground)] hover:text-red-500"
+                  title="Remover"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Lista de Arquivos */}
       {filtered.length === 0 ? (
         <EmptyState
@@ -423,8 +498,7 @@ export function ProjectFilesTab({
                 <th className="py-3 px-4 font-medium">Status</th>
                 <th className="py-3 px-4 font-medium">Categoria</th>
                 <th className="py-3 px-4 font-medium">Origem</th>
-                <th className="py-3 px-4 font-medium">Assinatura DGP</th>
-                <th className="py-3 px-4 font-medium">Assinatura Cliente</th>
+                <th className="py-3 px-4 font-medium">Assinatura</th>
                 <th className="py-3 px-4 font-medium">Enviado em</th>
                 <th className="py-3 px-4 font-medium text-right">Ações</th>
               </tr>
@@ -432,7 +506,6 @@ export function ProjectFilesTab({
             <tbody className="divide-y divide-[var(--border)]">
               {filtered.map((file) => {
                 const isPdf = file.nomeOriginal.toLowerCase().endsWith(".pdf");
-                const parties = classifySignatureParties(file);
                 const flags: FileReviewFlag[] = Array.isArray(file.reviewFlags)
                   ? file.reviewFlags
                   : [];
@@ -524,8 +597,23 @@ export function ProjectFilesTab({
                         {FILE_UPLOADER_LABELS[file.enviadoPor]}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4">{renderPartyBadge(parties.dgp)}</td>
-                    <td className="py-3 px-4">{renderPartyBadge(parties.client)}</td>
+                    <td className="py-3 px-4">
+                      {!file.exigeAssinatura ? (
+                        <span className="text-xs text-[var(--muted-foreground)]">Não exigida</span>
+                      ) : file.assinaturaValida === true ? (
+                        <Badge variant="success" className="gap-1">
+                          <CheckCircle2 size={11} />
+                          Válida
+                        </Badge>
+                      ) : file.assinaturaValida === false ? (
+                        <Badge variant="danger" className="gap-1">
+                          <XCircle size={11} />
+                          Inválida
+                        </Badge>
+                      ) : (
+                        <Badge variant="warning">Pendente</Badge>
+                      )}
+                    </td>
                     <td className="py-3 px-4 text-xs text-[var(--muted-foreground)]">
                       {formatDate(file.createdAt)}
                     </td>

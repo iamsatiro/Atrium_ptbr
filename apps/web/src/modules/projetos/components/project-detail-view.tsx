@@ -3,7 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckSquare, FileText, MessageSquare, Sliders, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckSquare,
+  CreditCard,
+  FileText,
+  KeyRound,
+  MessageSquare,
+  Sliders,
+  Trash2,
+} from "lucide-react";
 import {
   PROJECT_CLIENT_STATUS_LABELS,
   PROJECT_INTERNAL_STATUS_LABELS,
@@ -18,14 +27,17 @@ import {
   useConfirm,
   useToast,
 } from "@/core";
+import { apiFetch } from "@/core/utils/api";
 import { deleteProject, getProject } from "../api";
 import type { Project } from "../types";
 import { ProjectChecklistTab } from "./project-checklist-tab";
 import { ProjectCommentsTab } from "./project-comments-tab";
+import { ProjectContractBillingTab } from "./project-contract-billing-tab";
 import { ProjectFilesTab } from "./project-files-tab";
 import { ProjectTechnicalTab } from "./project-technical-tab";
+import { SendClientAccessModal } from "./send-client-access-modal";
 
-type TabKey = "tecnico" | "checklist" | "arquivos" | "comentarios";
+type TabKey = "tecnico" | "checklist" | "arquivos" | "comentarios" | "contrato";
 
 export function ProjectDetailView({ projectId }: { projectId: string }) {
   const router = useRouter();
@@ -35,6 +47,28 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>("tecnico");
+  const [accessModalOpen, setAccessModalOpen] = useState(false);
+  const [canAccessContractBilling, setCanAccessContractBilling] = useState(false);
+  const [canEditContractBilling, setCanEditContractBilling] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiFetch<{
+      role?: string;
+      canAccessContractBilling?: boolean;
+      canEditContractBilling?: boolean;
+    }>("/usuarios/me/permissions")
+      .then((perms) => {
+        setUserRole(perms.role ?? null);
+        setCanAccessContractBilling(Boolean(perms.canAccessContractBilling));
+        setCanEditContractBilling(Boolean(perms.canEditContractBilling));
+      })
+      .catch(() => {
+        setUserRole(null);
+        setCanAccessContractBilling(false);
+        setCanEditContractBilling(false);
+      });
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -157,14 +191,24 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleDelete}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-red-500/30 text-red-600 rounded-lg hover:bg-red-500/10 transition-colors shrink-0"
-          >
-            <Trash2 size={14} />
-            Excluir Projeto
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setAccessModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-[var(--primary)] text-white hover:opacity-90 transition-opacity"
+            >
+              <KeyRound size={14} />
+              Enviar Acesso do Cliente
+            </button>
+            <button
+              type="button"
+              onClick={handleDelete}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs border border-red-500/30 text-red-600 rounded-lg hover:bg-red-500/10 transition-colors"
+            >
+              <Trash2 size={14} />
+              Excluir Projeto
+            </button>
+          </div>
         </div>
       </div>
 
@@ -185,6 +229,20 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
             {label}
           </button>
         ))}
+        {canAccessContractBilling && (
+          <button
+            type="button"
+            onClick={() => setActiveTab("contrato")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+              activeTab === "contrato"
+                ? "border-[var(--primary)] text-[var(--primary)]"
+                : "border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            <CreditCard size={15} />
+            Contrato e Pagamento
+          </button>
+        )}
       </div>
 
       {/* Conteúdo */}
@@ -209,6 +267,21 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
           onChange={(files) =>
             setProject((prev) => (prev ? { ...prev, files } : prev))
           }
+        />
+      )}
+      {activeTab === "contrato" && canAccessContractBilling && (
+        <ProjectContractBillingTab
+          projectId={project.id}
+          canEdit={canEditContractBilling}
+        />
+      )}
+
+      {accessModalOpen && (
+        <SendClientAccessModal
+          projectId={project.id}
+          client={project.client}
+          canRevoke={userRole === "owner" || userRole === "admin"}
+          onClose={() => setAccessModalOpen(false)}
         />
       )}
       {activeTab === "comentarios" && <ProjectCommentsTab projectId={project.id} />}

@@ -2,7 +2,9 @@ import { Type } from "class-transformer";
 import {
   IsArray,
   IsBoolean,
+  IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsNumber,
   IsObject,
@@ -12,6 +14,7 @@ import {
   Min,
 } from "class-validator";
 import { TemplateType } from "@atrium/database";
+import { DAE_STATUSES } from "@atrium/shared";
 
 export class UpdateProjectDto {
   @IsOptional()
@@ -65,6 +68,11 @@ export class UpdateProjectDto {
   classificacao?: string | null;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  subclassificacao?: string | null;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
@@ -92,6 +100,18 @@ export class UpdateProjectDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  areaConstruida?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  areaAnalise?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
   cargaIncendio?: number | null;
 
   @IsOptional()
@@ -99,6 +119,14 @@ export class UpdateProjectDto {
   @IsNumber()
   @Min(0)
   valorDae?: number | null;
+
+  @IsOptional()
+  @IsDateString()
+  daeVencimento?: string | null;
+
+  @IsOptional()
+  @IsIn(DAE_STATUSES)
+  daeStatus?: string;
 
   @IsOptional()
   @IsString()

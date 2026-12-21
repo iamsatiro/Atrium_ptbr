@@ -8,14 +8,18 @@ import { apiFetch, apiUpload } from "@/core/utils/api";
 import type {
   ChecklistGroup,
   ChecklistItem,
+  ClientPortalLinkInfo,
   CreateProjectInput,
   Project,
   ProjectComment,
+  ProjectContractBillingData,
   ProjectFile,
   ProjectImportResult,
   ProjectOverviewData,
+  ProjectRequiredDocument,
   ProjectSummary,
   ProjectTeamMember,
+  SendClientAccessResult,
   SendForSignatureResult,
   UpdateProjectInput,
 } from "./types";
@@ -269,5 +273,103 @@ export function sendProjectFilesForSignature(
       method: "POST",
       body: JSON.stringify(data),
     },
+  );
+}
+
+// ─── Documentação Mínima ────────────────────────────────────────────────────
+
+export function listRequiredDocuments(projectId: string): Promise<ProjectRequiredDocument[]> {
+  return apiFetch<ProjectRequiredDocument[]>(`/projetos/${projectId}/required-documents`);
+}
+
+export function createRequiredDocument(
+  projectId: string,
+  data: { titulo: string; tipoDocumento?: string | null; obrigatorio?: boolean },
+): Promise<ProjectRequiredDocument> {
+  return apiFetch<ProjectRequiredDocument>(`/projetos/${projectId}/required-documents`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function deleteRequiredDocument(
+  projectId: string,
+  docId: string,
+): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch<{ deleted: boolean; id: string }>(
+    `/projetos/${projectId}/required-documents/${docId}`,
+    { method: "DELETE" },
+  );
+}
+
+// ─── Contrato e Pagamento ───────────────────────────────────────────────────
+
+export function getProjectContractBilling(projectId: string): Promise<ProjectContractBillingData> {
+  return apiFetch<ProjectContractBillingData>(`/projetos/${projectId}/contract-billing`);
+}
+
+export function updateProjectContractBilling(
+  projectId: string,
+  data: {
+    pagamentoValorTotal?: number | null;
+    pagamentoCondicoes?: string | null;
+    installments?: Array<{
+      descricao: string;
+      vencimento: string;
+      valor: number;
+      status?: string;
+    }>;
+  },
+): Promise<ProjectContractBillingData> {
+  return apiFetch<ProjectContractBillingData>(`/projetos/${projectId}/contract-billing`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export function uploadProjectContractPdf(
+  projectId: string,
+  file: File,
+): Promise<ProjectContractBillingData> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiUpload<ProjectContractBillingData>(
+    `/projetos/${projectId}/contract-billing/contract-pdf`,
+    formData,
+  );
+}
+
+export function projectContractPdfUrl(projectId: string): string {
+  return `${API_URL}/api/projetos/${projectId}/contract-billing/contract-pdf`;
+}
+
+// ─── Acesso do Cliente (Link Mágico) ────────────────────────────────────────
+
+export function listClientPortalLinks(projectId: string): Promise<ClientPortalLinkInfo[]> {
+  return apiFetch<ClientPortalLinkInfo[]>(`/projetos/${projectId}/portal-access`);
+}
+
+export function sendClientPortalAccess(
+  projectId: string,
+  data: {
+    channel: "EMAIL" | "WHATSAPP";
+    email?: string;
+    phone?: string;
+    expiresInDays?: number;
+  },
+): Promise<SendClientAccessResult> {
+  return apiFetch<SendClientAccessResult>(`/projetos/${projectId}/portal-access/send`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function revokeClientPortalLink(
+  projectId: string,
+  linkId: string,
+): Promise<{ revoked: boolean; id: string }> {
+  return apiFetch<{ revoked: boolean; id: string }>(
+    `/projetos/${projectId}/portal-access/${linkId}/revoke`,
+    { method: "POST", body: JSON.stringify({}) },
   );
 }

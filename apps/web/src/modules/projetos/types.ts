@@ -1,9 +1,11 @@
 import type {
   DatasCBMSE,
+  DaeStatusValue,
   DocumentStatusValue,
   FileCategoryValue,
   FileReviewFlag,
   FileUploaderValue,
+  InstallmentStatusValue,
   PdfValidationReport,
   TemplateTypeValue,
 } from "@atrium/shared";
@@ -38,7 +40,56 @@ export interface ProjectFile {
   tipoDocumento: string | null;
   statusDocumento: DocumentStatusValue | null;
   reviewFlags: FileReviewFlag[] | null;
+  requiredDocumentId?: string | null;
+  parentFileId?: string | null;
   createdAt: string;
+}
+
+export interface ProjectRequiredDocument {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  titulo: string;
+  tipoDocumento: string | null;
+  obrigatorio: boolean;
+  ordem: number;
+  createdAt: string;
+}
+
+export interface ProjectInstallment {
+  id: string;
+  descricao: string;
+  vencimento: string;
+  valor: number;
+  status: InstallmentStatusValue;
+  ordem: number;
+}
+
+export interface ProjectContractBillingData {
+  contratoArquivoNome: string | null;
+  hasContractPdf: boolean;
+  pagamentoValorTotal: number | null;
+  pagamentoCondicoes: string | null;
+  installments: ProjectInstallment[];
+}
+
+export interface ClientPortalLinkInfo {
+  id: string;
+  email: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface SendClientAccessResult {
+  linkId: string;
+  email: string;
+  expiresAt: string;
+  magicLinkUrl: string;
+  whatsappUrl: string | null;
+  whatsappMessage: string;
+  emailSent: boolean;
 }
 
 export interface ProjectClientRef {
@@ -158,12 +209,17 @@ export interface ProjectSummary {
   numeroProcessoAtual: string | null;
   processoAnterior: string | null;
   classificacao: string | null;
+  subclassificacao?: string | null;
   lotacao: number | null;
   pavimentos: number | null;
   altura: number | null;
   area: number | null;
+  areaConstruida?: number | null;
+  areaAnalise?: number | null;
   cargaIncendio: number | null;
   valorDae: number | null;
+  daeVencimento?: string | null;
+  daeStatus?: DaeStatusValue;
   riscosEspeciais: string | null;
   observacoes: string | null;
   sameAddressAsClient: boolean;
@@ -206,12 +262,17 @@ export interface CreateProjectInput {
   numeroProcessoAtual?: string | null;
   processoAnterior?: string | null;
   classificacao?: string | null;
+  subclassificacao?: string | null;
   lotacao?: number | null;
   pavimentos?: number | null;
   altura?: number | null;
   area?: number | null;
+  areaConstruida?: number | null;
+  areaAnalise?: number | null;
   cargaIncendio?: number | null;
   valorDae?: number | null;
+  daeVencimento?: string | null;
+  daeStatus?: DaeStatusValue;
   riscosEspeciais?: string | null;
   observacoes?: string | null;
   sameAddressAsClient?: boolean;

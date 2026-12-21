@@ -182,6 +182,12 @@ export class ProjectFilesService {
         ...(dto.statusDocumento !== undefined
           ? { statusDocumento: dto.statusDocumento }
           : {}),
+        ...(dto.requiredDocumentId !== undefined
+          ? { requiredDocumentId: dto.requiredDocumentId || null }
+          : {}),
+        ...(dto.parentFileId !== undefined
+          ? { parentFileId: dto.parentFileId || null }
+          : {}),
         reviewFlags: reviewFlags as unknown as Prisma.InputJsonValue,
       },
     });

@@ -4,6 +4,7 @@ export const ROLES = {
   OWNER: "owner",
   ADMIN: "admin",
   MEMBER: "member",
+  CLIENTE: "CLIENTE",
 } as const;
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
@@ -270,6 +271,7 @@ export const DOCUMENT_STATUSES = [
   "EXIGENCIAS_LEVANTADAS",
   "APROVADO_CBMSE",
   "PENDENTE_ASSINATURA",
+  "VALIDADO",
   "PROTOCOLADO",
 ] as const;
 
@@ -279,8 +281,54 @@ export const DOCUMENT_STATUS_LABELS: Record<DocumentStatusValue, string> = {
   EXIGENCIAS_LEVANTADAS: "Exigências Levantadas",
   APROVADO_CBMSE: "Aprovado CBMSE",
   PENDENTE_ASSINATURA: "Pendente assinatura",
+  VALIDADO: "Validado",
   PROTOCOLADO: "Protocolado",
 };
+
+export const LOCKED_CLIENT_DOC_STATUSES = new Set<string>([
+  "VALIDADO",
+  "PROTOCOLADO",
+]);
+
+export function isClientDocumentLocked(statusDocumento?: string | null): boolean {
+  return Boolean(statusDocumento && LOCKED_CLIENT_DOC_STATUSES.has(statusDocumento));
+}
+
+export function resolveContractBillingAccess(params: {
+  role: string;
+  groupName?: string | null;
+  effectivePermissions?: Partial<ModulePermissionsMap> | null;
+  isPortalClientOwner?: boolean;
+}): { canView: boolean; canEdit: boolean } {
+  if (params.role === "owner" || params.role === "admin") {
+    return { canView: true, canEdit: true };
+  }
+  if (params.isPortalClientOwner) {
+    return { canView: true, canEdit: false };
+  }
+  if (params.role === "CLIENTE") {
+    return { canView: false, canEdit: false };
+  }
+  const normalizedGroup = (params.groupName ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+  if (
+    normalizedGroup === "PROJETOS" ||
+    normalizedGroup === "SETOR_PROJETOS" ||
+    normalizedGroup.includes("PROJETO")
+  ) {
+    return { canView: false, canEdit: false };
+  }
+  if (normalizedGroup === "ADM_FINANCEIRO") {
+    return { canView: true, canEdit: true };
+  }
+  const finLevel = params.effectivePermissions?.financeiro;
+  if (finLevel === "EDIT" || finLevel === "ADMIN") {
+    return { canView: true, canEdit: true };
+  }
+  return { canView: false, canEdit: false };
+}
 
 export type FileReviewFlagCode =
   | "FILE_OVER_5MB"
@@ -320,7 +368,10 @@ export const PROJECT_INTERNAL_STATUS_LABELS: Record<ProjectInternalStatus, strin
 
 export const PROJECT_CLIENT_STATUSES = [
   "AGUARDANDO_DOCUMENTOS",
+  "EM_ELABORACAO",
+  "AGUARDANDO_ASSINATURA",
   "EM_ANDAMENTO",
+  "AGUARDANDO_PAGAMENTO_DAE",
   "EM_ANALISE_CBMSE",
   "PENDENTE_CLIENTE",
   "APROVADO",
@@ -331,11 +382,44 @@ export type ProjectClientStatus = (typeof PROJECT_CLIENT_STATUSES)[number];
 
 export const PROJECT_CLIENT_STATUS_LABELS: Record<ProjectClientStatus, string> = {
   AGUARDANDO_DOCUMENTOS: "Aguardando Documentos",
+  EM_ELABORACAO: "Em Elaboração",
+  AGUARDANDO_ASSINATURA: "Aguardando Assinatura",
   EM_ANDAMENTO: "Em Andamento",
+  AGUARDANDO_PAGAMENTO_DAE: "Aguardando Pagamento DAE",
   EM_ANALISE_CBMSE: "Em Análise no CBMSE",
   PENDENTE_CLIENTE: "Pendente Cliente",
   APROVADO: "Aprovado",
   CONCLUIDO: "Concluído",
+};
+
+export const PROJECT_CLIENT_STATUS_PROGRESS: Record<ProjectClientStatus, number> = {
+  AGUARDANDO_DOCUMENTOS: 10,
+  EM_ELABORACAO: 25,
+  AGUARDANDO_ASSINATURA: 40,
+  EM_ANDAMENTO: 50,
+  AGUARDANDO_PAGAMENTO_DAE: 60,
+  EM_ANALISE_CBMSE: 75,
+  PENDENTE_CLIENTE: 55,
+  APROVADO: 90,
+  CONCLUIDO: 100,
+};
+
+export const DAE_STATUSES = ["PENDENTE", "PAGO", "ISENTO"] as const;
+export type DaeStatusValue = (typeof DAE_STATUSES)[number];
+
+export const DAE_STATUS_LABELS: Record<DaeStatusValue, string> = {
+  PENDENTE: "Pendente",
+  PAGO: "Pago",
+  ISENTO: "Isento",
+};
+
+export const INSTALLMENT_STATUSES = ["PENDENTE", "PAGO", "ATRASADO"] as const;
+export type InstallmentStatusValue = (typeof INSTALLMENT_STATUSES)[number];
+
+export const INSTALLMENT_STATUS_LABELS: Record<InstallmentStatusValue, string> = {
+  PENDENTE: "Pendente",
+  PAGO: "Pago",
+  ATRASADO: "Atrasado",
 };
 
 export const SERVICOS_DISPONIVEIS = [
@@ -472,76 +556,4 @@ export function isStructuredPdfReport(value: unknown): value is PdfValidationRep
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
   return candidate.schemaVersion === 1 && Array.isArray(candidate.signers);
-}
-
-export type PartySignatureStatus =
-  | "NAO_EXIGIDA"
-  | "DOCUMENTO_NAO_ASSINADO"
-  | "AGUARDANDO"
-  | "VALIDA"
-  | "INVALIDA"
-  | "PENDENTE";
-
-export function isDgpSigner(
-  signer: Pick<PdfSignerReport, "commonName" | "document">,
-): boolean {
-  const cn = (signer.commonName ?? "").toUpperCase();
-  const docDigits = (signer.document ?? "").replace(/\D/g, "");
-  return cn.includes("JOSEFRAN") || docDigits === "04465190573";
-}
-
-function evaluateSignerGroup(signers: PdfSignerReport[]): PartySignatureStatus {
-  if (signers.length === 0) return "AGUARDANDO";
-  if (signers.every((s) => s.signatureValid)) return "VALIDA";
-  const allPendingOnly = signers.every(
-    (s) =>
-      s.signatureValid ||
-      s.errors.every(
-        (e) =>
-          e.code === "REVOCATION_UNAVAILABLE" || e.code === "VALIDATION_TIMEOUT",
-      ),
-  );
-  return allPendingOnly ? "PENDENTE" : "INVALIDA";
-}
-
-export function classifySignatureParties(file: {
-  exigeAssinatura: boolean;
-  assinaturaValida: boolean | null;
-  relatorioValidacao: unknown;
-}): {
-  dgp: PartySignatureStatus;
-  client: PartySignatureStatus;
-  noSignatures: boolean;
-} {
-  if (!file.exigeAssinatura) {
-    return { dgp: "NAO_EXIGIDA", client: "NAO_EXIGIDA", noSignatures: false };
-  }
-
-  if (isStructuredPdfReport(file.relatorioValidacao)) {
-    const report = file.relatorioValidacao;
-    if (report.errorCode === "NO_SIGNATURES" || report.totalSignatures === 0) {
-      return {
-        dgp: "DOCUMENTO_NAO_ASSINADO",
-        client: "DOCUMENTO_NAO_ASSINADO",
-        noSignatures: true,
-      };
-    }
-
-    const dgpSigners = report.signers.filter((s) => isDgpSigner(s));
-    const clientSigners = report.signers.filter((s) => !isDgpSigner(s));
-
-    return {
-      dgp: evaluateSignerGroup(dgpSigners),
-      client: evaluateSignerGroup(clientSigners),
-      noSignatures: false,
-    };
-  }
-
-  const fallback: PartySignatureStatus =
-    file.assinaturaValida === true
-      ? "VALIDA"
-      : file.assinaturaValida === false
-        ? "INVALIDA"
-        : "PENDENTE";
-  return { dgp: fallback, client: fallback, noSignatures: false };
 }

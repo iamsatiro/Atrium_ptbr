@@ -13,6 +13,7 @@ const TOKEN_LENGTH = 32;
 const SESSION_COOKIE_NAMES = [
   "better-auth.session_token",
   "__Secure-better-auth.session_token",
+  "satyr_portal_session",
 ];
 
 interface CsrfRequest {

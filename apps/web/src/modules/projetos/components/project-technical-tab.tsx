@@ -3,12 +3,15 @@
 import { useEffect, useState } from "react";
 import { Save } from "lucide-react";
 import {
+  DAE_STATUSES,
+  DAE_STATUS_LABELS,
   PROJECT_CLIENT_STATUSES,
   PROJECT_CLIENT_STATUS_LABELS,
   PROJECT_INTERNAL_STATUSES,
   PROJECT_INTERNAL_STATUS_LABELS,
   TEMPLATE_TYPES,
   TEMPLATE_TYPE_LABELS,
+  type DaeStatusValue,
   type DatasCBMSE,
   type TemplateTypeValue,
 } from "@atrium/shared";
@@ -61,12 +64,19 @@ export function ProjectTechnicalTab({
   );
   const [processoAnterior, setProcessoAnterior] = useState(project.processoAnterior ?? "");
   const [classificacao, setClassificacao] = useState(project.classificacao ?? "");
+  const [subclassificacao, setSubclassificacao] = useState(project.subclassificacao ?? "");
   const [lotacao, setLotacao] = useState(project.lotacao?.toString() ?? "");
   const [pavimentos, setPavimentos] = useState(project.pavimentos?.toString() ?? "");
   const [altura, setAltura] = useState(project.altura?.toString() ?? "");
   const [area, setArea] = useState(project.area?.toString() ?? "");
+  const [areaConstruida, setAreaConstruida] = useState(project.areaConstruida?.toString() ?? "");
+  const [areaAnalise, setAreaAnalise] = useState(project.areaAnalise?.toString() ?? "");
   const [cargaIncendio, setCargaIncendio] = useState(project.cargaIncendio?.toString() ?? "");
   const [valorDae, setValorDae] = useState(project.valorDae?.toString() ?? "");
+  const [daeVencimento, setDaeVencimento] = useState(
+    project.daeVencimento ? project.daeVencimento.slice(0, 10) : "",
+  );
+  const [daeStatus, setDaeStatus] = useState<DaeStatusValue>(project.daeStatus ?? "PENDENTE");
   const [riscosEspeciais, setRiscosEspeciais] = useState(project.riscosEspeciais ?? "");
   const [observacoes, setObservacoes] = useState(project.observacoes ?? "");
   const [sameAddressAsClient, setSameAddressAsClient] = useState(
@@ -117,12 +127,17 @@ export function ProjectTechnicalTab({
     setNumeroProcessoAtual(project.numeroProcessoAtual ?? "");
     setProcessoAnterior(project.processoAnterior ?? "");
     setClassificacao(project.classificacao ?? "");
+    setSubclassificacao(project.subclassificacao ?? "");
     setLotacao(project.lotacao?.toString() ?? "");
     setPavimentos(project.pavimentos?.toString() ?? "");
     setAltura(project.altura?.toString() ?? "");
     setArea(project.area?.toString() ?? "");
+    setAreaConstruida(project.areaConstruida?.toString() ?? "");
+    setAreaAnalise(project.areaAnalise?.toString() ?? "");
     setCargaIncendio(project.cargaIncendio?.toString() ?? "");
     setValorDae(project.valorDae?.toString() ?? "");
+    setDaeVencimento(project.daeVencimento ? project.daeVencimento.slice(0, 10) : "");
+    setDaeStatus(project.daeStatus ?? "PENDENTE");
     setRiscosEspeciais(project.riscosEspeciais ?? "");
     setObservacoes(project.observacoes ?? "");
     setSameAddressAsClient(project.sameAddressAsClient ?? true);
@@ -168,12 +183,17 @@ export function ProjectTechnicalTab({
         numeroProcessoAtual: numeroProcessoAtual.trim() || null,
         processoAnterior: processoAnterior.trim() || null,
         classificacao: classificacao.trim() || null,
+        subclassificacao: subclassificacao.trim() || null,
         lotacao: toOptionalNumber(lotacao),
         pavimentos: toOptionalNumber(pavimentos),
         altura: toOptionalNumber(altura),
         area: toOptionalNumber(area),
+        areaConstruida: toOptionalNumber(areaConstruida),
+        areaAnalise: toOptionalNumber(areaAnalise),
         cargaIncendio: toOptionalNumber(cargaIncendio),
         valorDae: toOptionalNumber(valorDae),
+        daeVencimento: daeVencimento || null,
+        daeStatus,
         riscosEspeciais: riscosEspeciais.trim() || null,
         observacoes: observacoes.trim() || null,
         sameAddressAsClient,
@@ -473,6 +493,75 @@ export function ProjectTechnicalTab({
               onChange={(e) => setCargaIncendio(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
             />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Subclassificação</label>
+            <input
+              type="text"
+              value={subclassificacao}
+              onChange={(e) => setSubclassificacao(e.target.value)}
+              placeholder="Ex: C-2.1"
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Área Construída (m²)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={areaConstruida}
+              onChange={(e) => setAreaConstruida(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Área de Análise (m²)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={areaAnalise}
+              onChange={(e) => setAreaAnalise(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Valor DAE (R$)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={valorDae}
+              onChange={(e) => setValorDae(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Vencimento DAE</label>
+            <input
+              type="date"
+              value={daeVencimento}
+              onChange={(e) => setDaeVencimento(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Status DAE</label>
+            <select
+              value={daeStatus}
+              onChange={(e) => setDaeStatus(e.target.value as DaeStatusValue)}
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            >
+              {DAE_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {DAE_STATUS_LABELS[status]}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
