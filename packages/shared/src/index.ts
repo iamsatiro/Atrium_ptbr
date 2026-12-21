@@ -14,6 +14,93 @@ export const DEFAULT_BRANDING = {
 
 export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
 
+// ─── Módulo: Usuários & Permissões ───
+
+export const APP_MODULES = [
+  "dashboard",
+  "projetos",
+  "crm",
+  "financeiro",
+  "cadastros",
+  "usuarios",
+] as const;
+
+export type AppModuleKey = (typeof APP_MODULES)[number];
+
+export const APP_MODULE_LABELS: Record<AppModuleKey, string> = {
+  dashboard: "Visão Geral",
+  projetos: "Projetos",
+  crm: "CRM",
+  financeiro: "Financeiro",
+  cadastros: "Cadastros",
+  usuarios: "Usuários & Acessos",
+};
+
+export const ACCESS_LEVELS = ["NONE", "VIEW", "EDIT", "ADMIN"] as const;
+export type AccessLevel = (typeof ACCESS_LEVELS)[number];
+
+export const ACCESS_LEVEL_LABELS: Record<AccessLevel, string> = {
+  NONE: "Sem acesso",
+  VIEW: "Visualizar",
+  EDIT: "Editar",
+  ADMIN: "Admin",
+};
+
+export type ModulePermissionsMap = Record<AppModuleKey, AccessLevel>;
+
+const ACCESS_LEVEL_SET = new Set<string>(ACCESS_LEVELS);
+
+export function resolveEffectivePermissions(
+  role: string,
+  groupPermissions?: Partial<Record<string, AccessLevel>> | null,
+  customPermissions?: Partial<Record<string, AccessLevel>> | null,
+  accessMode?: string | null,
+): ModulePermissionsMap {
+  if (role === "owner") {
+    return {
+      dashboard: "ADMIN",
+      projetos: "ADMIN",
+      crm: "ADMIN",
+      financeiro: "ADMIN",
+      cadastros: "ADMIN",
+      usuarios: "ADMIN",
+    };
+  }
+
+  const base: ModulePermissionsMap =
+    role === "admin"
+      ? {
+          dashboard: "ADMIN",
+          projetos: "ADMIN",
+          crm: "ADMIN",
+          financeiro: "ADMIN",
+          cadastros: "ADMIN",
+          usuarios: "ADMIN",
+        }
+      : {
+          dashboard: "VIEW",
+          projetos: "EDIT",
+          crm: "EDIT",
+          financeiro: "NONE",
+          cadastros: "NONE",
+          usuarios: "NONE",
+        };
+
+  const overlay =
+    accessMode === "INDIVIDUAL" ? customPermissions : groupPermissions;
+
+  if (overlay && typeof overlay === "object") {
+    for (const mod of APP_MODULES) {
+      const val = overlay[mod];
+      if (typeof val === "string" && ACCESS_LEVEL_SET.has(val)) {
+        base[mod] = val as AccessLevel;
+      }
+    }
+  }
+
+  return base;
+}
+
 // ─── Módulo: CRM ───
 
 export const CLIENT_TYPES = ["PJ", "PF"] as const;
@@ -38,6 +125,64 @@ export const CLIENT_CONTACT_ROLE_LABELS: Record<ClientContactRoleValue, string> 
   ENCARREGADO: "Encarregado",
   PROCURADOR: "Procurador",
   OUTRO: "Outro",
+};
+
+export const CRM_LEAD_STATUSES = [
+  "NOVO",
+  "CONTATADO",
+  "QUALIFICADO",
+  "PERDIDO",
+  "CONVERTIDO",
+] as const;
+
+export type CrmLeadStatusValue = (typeof CRM_LEAD_STATUSES)[number];
+
+export const CRM_LEAD_STATUS_LABELS: Record<CrmLeadStatusValue, string> = {
+  NOVO: "Novo",
+  CONTATADO: "Contatado",
+  QUALIFICADO: "Qualificado",
+  PERDIDO: "Perdido",
+  CONVERTIDO: "Convertido",
+};
+
+export const CRM_OPPORTUNITY_STAGES = [
+  "PROSPECCAO",
+  "QUALIFICACAO",
+  "PROPOSTA",
+  "NEGOCIACAO",
+  "FECHADO_GANHO",
+  "FECHADO_PERDIDO",
+] as const;
+
+export type CrmOpportunityStageValue = (typeof CRM_OPPORTUNITY_STAGES)[number];
+
+export const CRM_OPPORTUNITY_STAGE_LABELS: Record<CrmOpportunityStageValue, string> = {
+  PROSPECCAO: "Prospecção",
+  QUALIFICACAO: "Qualificação",
+  PROPOSTA: "Proposta",
+  NEGOCIACAO: "Negociação",
+  FECHADO_GANHO: "Fechado (Ganho)",
+  FECHADO_PERDIDO: "Fechado (Perdido)",
+};
+
+export const CRM_ACTIVITY_TYPES = [
+  "LIGACAO",
+  "REUNIAO",
+  "EMAIL",
+  "WHATSAPP",
+  "TAREFA",
+  "NOTA",
+] as const;
+
+export type CrmActivityTypeValue = (typeof CRM_ACTIVITY_TYPES)[number];
+
+export const CRM_ACTIVITY_TYPE_LABELS: Record<CrmActivityTypeValue, string> = {
+  LIGACAO: "Ligação",
+  REUNIAO: "Reunião",
+  EMAIL: "E-mail",
+  WHATSAPP: "WhatsApp",
+  TAREFA: "Tarefa",
+  NOTA: "Nota",
 };
 
 // ─── Módulo: Financeiro ───
@@ -125,6 +270,7 @@ export const DOCUMENT_STATUSES = [
   "EXIGENCIAS_LEVANTADAS",
   "APROVADO_CBMSE",
   "PENDENTE_ASSINATURA",
+  "PROTOCOLADO",
 ] as const;
 
 export type DocumentStatusValue = (typeof DOCUMENT_STATUSES)[number];
@@ -133,6 +279,7 @@ export const DOCUMENT_STATUS_LABELS: Record<DocumentStatusValue, string> = {
   EXIGENCIAS_LEVANTADAS: "Exigências Levantadas",
   APROVADO_CBMSE: "Aprovado CBMSE",
   PENDENTE_ASSINATURA: "Pendente assinatura",
+  PROTOCOLADO: "Protocolado",
 };
 
 export type FileReviewFlagCode =
@@ -325,4 +472,76 @@ export function isStructuredPdfReport(value: unknown): value is PdfValidationRep
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Record<string, unknown>;
   return candidate.schemaVersion === 1 && Array.isArray(candidate.signers);
+}
+
+export type PartySignatureStatus =
+  | "NAO_EXIGIDA"
+  | "DOCUMENTO_NAO_ASSINADO"
+  | "AGUARDANDO"
+  | "VALIDA"
+  | "INVALIDA"
+  | "PENDENTE";
+
+export function isDgpSigner(
+  signer: Pick<PdfSignerReport, "commonName" | "document">,
+): boolean {
+  const cn = (signer.commonName ?? "").toUpperCase();
+  const docDigits = (signer.document ?? "").replace(/\D/g, "");
+  return cn.includes("JOSEFRAN") || docDigits === "04465190573";
+}
+
+function evaluateSignerGroup(signers: PdfSignerReport[]): PartySignatureStatus {
+  if (signers.length === 0) return "AGUARDANDO";
+  if (signers.every((s) => s.signatureValid)) return "VALIDA";
+  const allPendingOnly = signers.every(
+    (s) =>
+      s.signatureValid ||
+      s.errors.every(
+        (e) =>
+          e.code === "REVOCATION_UNAVAILABLE" || e.code === "VALIDATION_TIMEOUT",
+      ),
+  );
+  return allPendingOnly ? "PENDENTE" : "INVALIDA";
+}
+
+export function classifySignatureParties(file: {
+  exigeAssinatura: boolean;
+  assinaturaValida: boolean | null;
+  relatorioValidacao: unknown;
+}): {
+  dgp: PartySignatureStatus;
+  client: PartySignatureStatus;
+  noSignatures: boolean;
+} {
+  if (!file.exigeAssinatura) {
+    return { dgp: "NAO_EXIGIDA", client: "NAO_EXIGIDA", noSignatures: false };
+  }
+
+  if (isStructuredPdfReport(file.relatorioValidacao)) {
+    const report = file.relatorioValidacao;
+    if (report.errorCode === "NO_SIGNATURES" || report.totalSignatures === 0) {
+      return {
+        dgp: "DOCUMENTO_NAO_ASSINADO",
+        client: "DOCUMENTO_NAO_ASSINADO",
+        noSignatures: true,
+      };
+    }
+
+    const dgpSigners = report.signers.filter((s) => isDgpSigner(s));
+    const clientSigners = report.signers.filter((s) => !isDgpSigner(s));
+
+    return {
+      dgp: evaluateSignerGroup(dgpSigners),
+      client: evaluateSignerGroup(clientSigners),
+      noSignatures: false,
+    };
+  }
+
+  const fallback: PartySignatureStatus =
+    file.assinaturaValida === true
+      ? "VALIDA"
+      : file.assinaturaValida === false
+        ? "INVALIDA"
+        : "PENDENTE";
+  return { dgp: fallback, client: fallback, noSignatures: false };
 }

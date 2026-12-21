@@ -175,6 +175,14 @@ export class ProjectsService {
             numero: true,
             complemento: true,
             bairro: true,
+            responsavelNome: true,
+            responsavelEmail: true,
+            responsavelTelefone: true,
+            responsavelCargo: true,
+            contacts: {
+              select: { id: true, role: true, name: true, email: true, phone: true },
+              orderBy: { createdAt: "asc" },
+            },
           },
         },
         contract: {

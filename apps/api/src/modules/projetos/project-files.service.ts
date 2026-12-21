@@ -10,6 +10,8 @@ import { createReadStream } from "fs";
 import { readFile } from "fs/promises";
 import { extname } from "path";
 import { Readable } from "stream";
+import nodemailer from "nodemailer";
+import { Resend } from "resend";
 import { Prisma, type FileCategory } from "@atrium/database";
 import { MAX_FILE_SIZE_BYTES } from "@atrium/shared";
 import {
@@ -20,6 +22,7 @@ import {
 } from "../../core";
 import type { StorageProvider } from "../../core";
 import type {
+  SendFilesForSignatureDto,
   UpdateFileValidationDto,
   UploadProjectFileDto,
 } from "./dto/project-file.dto";
@@ -328,5 +331,114 @@ export class ProjectFilesService {
 
     await this.prisma.projectFile.delete({ where: { id: fileId } });
     return { deleted: true, id: fileId };
+  }
+
+  async sendPendingSignatureEmail(
+    organizationId: string,
+    projectId: string,
+    dto: SendFilesForSignatureDto,
+  ) {
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, organizationId },
+      select: {
+        id: true,
+        titulo: true,
+        client: {
+          select: {
+            nome: true,
+            responsavelNome: true,
+            responsavelEmail: true,
+          },
+        },
+      },
+    });
+    if (!project) {
+      throw new NotFoundException("Projeto não encontrado");
+    }
+
+    const to = dto.to?.trim() || project.client?.responsavelEmail?.trim();
+    if (!to) {
+      throw new BadRequestException(
+        "Informe um e-mail de destino ou cadastre o e-mail do responsável no cliente.",
+      );
+    }
+
+    const pendingFiles = await this.prisma.projectFile.findMany({
+      where: {
+        projectId,
+        statusDocumento: "PENDENTE_ASSINATURA",
+        enviadoPor: "INTERNO",
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    if (pendingFiles.length === 0) {
+      throw new BadRequestException(
+        "Nenhum documento interno com status 'Pendente assinatura' encontrado neste projeto.",
+      );
+    }
+
+    const attachments = await Promise.all(
+      pendingFiles.map(async (f) => {
+        const { body } = await this.storage.download(f.caminhoArquivo);
+        const content = await readStreamToBuffer(body);
+        return {
+          filename: f.nomeOriginal,
+          content,
+        };
+      }),
+    );
+
+    const subject =
+      dto.subject?.trim() ||
+      `Documentos para assinatura — ${project.titulo}`;
+    const text =
+      dto.message?.trim() ||
+      `Olá${project.client?.responsavelNome ? ` ${project.client.responsavelNome}` : ""},\n\nSeguem em anexo ${pendingFiles.length} documento(s) do projeto "${project.titulo}" para assinatura digital.\n\nAtenciosamente,\nEquipe DGP / Satyr`;
+
+    if (process.env.SMTP_HOST) {
+      const port = Number(process.env.SMTP_PORT || 587);
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port,
+        secure: process.env.SMTP_SECURE === "true" || port === 465,
+        auth: process.env.SMTP_USER
+          ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+          : undefined,
+      });
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM || process.env.SMTP_USER || "noreply@satyr.local",
+        to,
+        subject,
+        text,
+        attachments,
+      });
+    } else if (process.env.RESEND_API_KEY) {
+      const resend = new Resend(process.env.RESEND_API_KEY);
+      await resend.emails.send({
+        from:
+          process.env.EMAIL_FROM ||
+          process.env.SMTP_FROM ||
+          "onboarding@resend.dev",
+        to,
+        subject,
+        text,
+        attachments: attachments.map((a) => ({
+          filename: a.filename,
+          content: a.content,
+        })),
+      });
+    } else {
+      throw new BadRequestException(
+        "Envio de e-mail não configurado no servidor. Configure SMTP_HOST/SMTP_USER/SMTP_PASS (ou RESEND_API_KEY) nas variáveis de ambiente.",
+      );
+    }
+
+    return {
+      sent: true,
+      to,
+      fileCount: pendingFiles.length,
+      fileNames: pendingFiles.map((f) => f.nomeOriginal),
+    };
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -8,24 +9,29 @@ import {
   Users,
   FileText,
   SlidersHorizontal,
+  Shield,
 } from "lucide-react";
+import type { AppModuleKey, ModulePermissionsMap } from "@atrium/shared";
 import { Badge } from "../ui/badge";
+import { apiFetch } from "../utils/api";
 import { cn } from "../utils/cn";
 
 interface NavItem {
   href: string;
   label: string;
   icon: typeof LayoutDashboard;
+  moduleKey: AppModuleKey;
   badge?: string;
   badgeVariant?: "default" | "muted";
 }
 
 const navItems: NavItem[] = [
-  { href: "/dashboard", label: "Visão Geral", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Visão Geral", icon: LayoutDashboard, moduleKey: "dashboard" },
   {
     href: "/dashboard/projetos",
     label: "Projetos",
     icon: Flame,
+    moduleKey: "projetos",
     badge: "Ativo",
     badgeVariant: "default",
   },
@@ -33,11 +39,13 @@ const navItems: NavItem[] = [
     href: "/dashboard/crm",
     label: "Clientes (CRM)",
     icon: Users,
+    moduleKey: "crm",
   },
   {
     href: "/dashboard/financeiro",
     label: "Financeiro",
     icon: FileText,
+    moduleKey: "financeiro",
     badge: "Base",
     badgeVariant: "muted",
   },
@@ -45,15 +53,35 @@ const navItems: NavItem[] = [
     href: "/dashboard/cadastros",
     label: "Cadastros",
     icon: SlidersHorizontal,
+    moduleKey: "cadastros",
+  },
+  {
+    href: "/dashboard/usuarios",
+    label: "Usuários & Acessos",
+    icon: Shield,
+    moduleKey: "usuarios",
   },
 ];
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const [permissions, setPermissions] = useState<ModulePermissionsMap | null>(null);
+
+  useEffect(() => {
+    apiFetch<{ permissions: ModulePermissionsMap }>("/usuarios/me-permissions")
+      .then((res) => setPermissions(res.permissions))
+      .catch(() => {
+        // fallback: keep default visible items
+      });
+  }, []);
+
+  const visibleItems = permissions
+    ? navItems.filter((item) => permissions[item.moduleKey] !== "NONE")
+    : navItems;
 
   return (
     <nav className="space-y-1 flex-1">
-      {navItems.map(({ href, label, icon: Icon, badge, badgeVariant }) => {
+      {visibleItems.map(({ href, label, icon: Icon, badge, badgeVariant }) => {
         const isActive =
           pathname === href ||
           (href !== "/dashboard" && pathname.startsWith(href));

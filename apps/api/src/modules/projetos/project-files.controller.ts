@@ -23,6 +23,7 @@ import {
 } from "../../core";
 import type { FullOrganization } from "../../core";
 import {
+  SendFilesForSignatureDto,
   UpdateFileValidationDto,
   UploadProjectFileDto,
 } from "./dto/project-file.dto";
@@ -87,6 +88,15 @@ export class ProjectFilesController {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cache-Control", "private, no-store");
     body.pipe(res);
+  }
+
+  @Post("send-for-signature")
+  sendForSignature(
+    @CurrentOrg() org: FullOrganization,
+    @Param("projectId") projectId: string,
+    @Body() dto: SendFilesForSignatureDto,
+  ): Promise<unknown> {
+    return this.files.sendPendingSignatureEmail(org.id, projectId, dto);
   }
 
   @Post(":fileId/revalidate")

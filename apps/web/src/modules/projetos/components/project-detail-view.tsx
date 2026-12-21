@@ -203,6 +203,8 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
       {activeTab === "arquivos" && (
         <ProjectFilesTab
           projectId={project.id}
+          projectTitle={project.titulo}
+          client={project.client}
           files={project.files}
           onChange={(files) =>
             setProject((prev) => (prev ? { ...prev, files } : prev))

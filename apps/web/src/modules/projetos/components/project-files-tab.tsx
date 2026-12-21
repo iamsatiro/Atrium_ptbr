@@ -8,12 +8,16 @@ import {
   Download,
   Eye,
   FileText,
+  Mail,
+  MessageCircle,
   ShieldCheck,
   Trash2,
   Upload,
+  X,
   XCircle,
 } from "lucide-react";
 import {
+  classifySignatureParties,
   DOCUMENT_STATUSES,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPES,
@@ -25,15 +29,17 @@ import {
   type FileCategoryValue,
   type FileReviewFlag,
   type FileUploaderValue,
+  type PartySignatureStatus,
 } from "@atrium/shared";
 import { Badge, EmptyState, formatDate, useConfirm, useToast } from "@/core";
 import {
   deleteProjectFile,
   projectFileDownloadUrl,
+  sendProjectFilesForSignature,
   updateProjectFileValidation,
   uploadProjectFile,
 } from "../api";
-import type { ProjectFile } from "../types";
+import type { ProjectClientRef, ProjectFile } from "../types";
 import { SignatureReportModal } from "./signature-report-modal";
 
 const PdfPreviewModal = dynamic(
@@ -41,24 +47,34 @@ const PdfPreviewModal = dynamic(
   { ssr: false },
 );
 
-type SignatureFilter = "TODAS" | "VALIDA" | "INVALIDA" | "PENDENTE" | "NAO_EXIGIDA";
+type SignatureFilter =
+  | "TODAS"
+  | "VALIDA"
+  | "INVALIDA"
+  | "PENDENTE"
+  | "NAO_ASSINADO"
+  | "NAO_EXIGIDA";
 
 const SIGNATURE_FILTERS: { key: SignatureFilter; label: string }[] = [
   { key: "TODAS", label: "Todos os status" },
   { key: "VALIDA", label: "Válida" },
   { key: "INVALIDA", label: "Inválida" },
   { key: "PENDENTE", label: "Pendente" },
+  { key: "NAO_ASSINADO", label: "Documento não assinado" },
   { key: "NAO_EXIGIDA", label: "Não exigida" },
 ];
 
 function matchesSignatureFilter(file: ProjectFile, filter: SignatureFilter): boolean {
+  const parties = classifySignatureParties(file);
   switch (filter) {
     case "VALIDA":
       return file.exigeAssinatura && file.assinaturaValida === true;
     case "INVALIDA":
-      return file.exigeAssinatura && file.assinaturaValida === false;
+      return file.exigeAssinatura && file.assinaturaValida === false && !parties.noSignatures;
     case "PENDENTE":
       return file.exigeAssinatura && file.assinaturaValida === null;
+    case "NAO_ASSINADO":
+      return file.exigeAssinatura && parties.noSignatures;
     case "NAO_EXIGIDA":
       return !file.exigeAssinatura;
     case "TODAS":
@@ -67,12 +83,44 @@ function matchesSignatureFilter(file: ProjectFile, filter: SignatureFilter): boo
   }
 }
 
+function renderPartyBadge(status: PartySignatureStatus) {
+  switch (status) {
+    case "NAO_EXIGIDA":
+      return <span className="text-xs text-[var(--muted-foreground)]">Não exigida</span>;
+    case "DOCUMENTO_NAO_ASSINADO":
+      return <Badge variant="warning">Documento não assinado</Badge>;
+    case "AGUARDANDO":
+      return <Badge variant="muted">Não assinado</Badge>;
+    case "VALIDA":
+      return (
+        <Badge variant="success" className="gap-1">
+          <CheckCircle2 size={11} />
+          Válida
+        </Badge>
+      );
+    case "INVALIDA":
+      return (
+        <Badge variant="danger" className="gap-1">
+          <XCircle size={11} />
+          Inválida
+        </Badge>
+      );
+    case "PENDENTE":
+    default:
+      return <Badge variant="warning">Pendente</Badge>;
+  }
+}
+
 export function ProjectFilesTab({
   projectId,
+  projectTitle,
+  client,
   files,
   onChange,
 }: {
   projectId: string;
+  projectTitle?: string;
+  client?: ProjectClientRef;
   files: ProjectFile[];
   onChange: (files: ProjectFile[]) => void;
 }) {
@@ -88,9 +136,28 @@ export function ProjectFilesTab({
   const [uploadTipoDocumento, setUploadTipoDocumento] = useState("");
   const [exigeAssinatura, setExigeAssinatura] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
 
   const [reportFile, setReportFile] = useState<ProjectFile | null>(null);
   const [previewFile, setPreviewFile] = useState<ProjectFile | null>(null);
+
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailTo, setEmailTo] = useState(client?.responsavelEmail ?? "");
+  const [emailSubject, setEmailSubject] = useState(
+    `Documentos para assinatura — ${projectTitle ?? "Projeto"}`,
+  );
+  const [emailMessage, setEmailMessage] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  const [whatsModalOpen, setWhatsModalOpen] = useState(false);
+  const [whatsPhone, setWhatsPhone] = useState(client?.responsavelTelefone ?? "");
+  const [whatsMessage, setWhatsMessage] = useState(
+    `Olá${client?.responsavelNome ? ` ${client.responsavelNome}` : ""}, informamos que os documentos do projeto "${projectTitle ?? ""}" foram enviados por e-mail para assinatura. Caso prefira, podemos enviar também por aqui no WhatsApp.`,
+  );
+
+  const pendingInternalFiles = files.filter(
+    (f) => f.statusDocumento === "PENDENTE_ASSINATURA" && f.enviadoPor === "INTERNO",
+  );
 
   const filtered = files.filter((f) => {
     const categoryOk =
@@ -99,29 +166,57 @@ export function ProjectFilesTab({
   });
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const selected = Array.from(e.target.files ?? []);
+    if (selected.length === 0) return;
     setUploading(true);
+    const createdList: ProjectFile[] = [];
+    let failedCount = 0;
+
     try {
-      const created = await uploadProjectFile(projectId, file, {
-        categoria: uploadCategory,
-        enviadoPor: uploadBy,
-        exigeAssinatura,
-        revisao: uploadRevisao,
-        tipoDocumento: uploadTipoDocumento || undefined,
-      });
-      onChange([created, ...files]);
-      if (exigeAssinatura && created.assinaturaValida === false) {
-        toast.error(`"${created.nomeOriginal}" enviado, porém assinatura inválida.`);
-      } else if (exigeAssinatura && created.assinaturaValida === null) {
-        toast.success(`"${created.nomeOriginal}" enviado (validação pendente).`);
-      } else {
-        toast.success(`"${created.nomeOriginal}" enviado!`);
+      for (let i = 0; i < selected.length; i += 1) {
+        const file = selected[i];
+        setUploadProgress(
+          selected.length > 1
+            ? `Enviando ${i + 1}/${selected.length}...`
+            : "Enviando e validando...",
+        );
+        try {
+          const created = await uploadProjectFile(projectId, file, {
+            categoria: uploadCategory,
+            enviadoPor: uploadBy,
+            exigeAssinatura,
+            revisao: uploadRevisao,
+            tipoDocumento: uploadTipoDocumento || undefined,
+          });
+          createdList.push(created);
+        } catch (err) {
+          failedCount += 1;
+          toast.error(
+            `Falha em "${file.name}": ${err instanceof Error ? err.message : "Erro no upload"}`,
+          );
+        }
       }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Falha no upload");
+
+      if (createdList.length > 0) {
+        onChange([...createdList, ...files]);
+        if (selected.length === 1) {
+          const created = createdList[0];
+          if (exigeAssinatura && created.assinaturaValida === false) {
+            toast.error(`"${created.nomeOriginal}" enviado, porém assinatura inválida.`);
+          } else if (exigeAssinatura && created.assinaturaValida === null) {
+            toast.success(`"${created.nomeOriginal}" enviado (validação pendente).`);
+          } else {
+            toast.success(`"${created.nomeOriginal}" enviado!`);
+          }
+        } else {
+          toast.success(
+            `${createdList.length} arquivo(s) enviado(s)${failedCount > 0 ? ` (${failedCount} com erro)` : ""}.`,
+          );
+        }
+      }
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
@@ -218,10 +313,11 @@ export function ProjectFilesTab({
           </label>
         </div>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <input
             ref={fileInputRef}
             type="file"
+            multiple
             onChange={handleFileSelected}
             className="hidden"
           />
@@ -232,7 +328,39 @@ export function ProjectFilesTab({
             className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 disabled:opacity-50"
           >
             <Upload size={15} />
-            {uploading ? "Enviando e validando..." : "Selecionar e Enviar Arquivo"}
+            {uploading ? (uploadProgress ?? "Enviando...") : "Selecionar e Enviar Arquivo(s)"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEmailTo(client?.responsavelEmail ?? "");
+              setEmailSubject(`Documentos para assinatura — ${projectTitle ?? "Projeto"}`);
+              setEmailMessage("");
+              setEmailModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2 border border-[var(--border)] rounded-lg text-sm font-medium bg-[var(--background)] hover:bg-[var(--muted)] transition-colors"
+          >
+            <Mail size={15} />
+            Enviar p/ Assinatura (E-mail)
+            {pendingInternalFiles.length > 0 && (
+              <Badge variant="info">{pendingInternalFiles.length}</Badge>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setWhatsPhone(client?.responsavelTelefone ?? "");
+              setWhatsMessage(
+                `Olá${client?.responsavelNome ? ` ${client.responsavelNome}` : ""}, informamos que os documentos do projeto "${projectTitle ?? ""}" foram enviados por e-mail para assinatura. Caso prefira, podemos enviar também por aqui no WhatsApp.`,
+              );
+              setWhatsModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2 border border-emerald-600/30 text-emerald-700 dark:text-emerald-400 rounded-lg text-sm font-medium bg-[var(--background)] hover:bg-emerald-500/10 transition-colors"
+          >
+            <MessageCircle size={15} />
+            Lembrete WhatsApp
           </button>
         </div>
       </div>
@@ -295,7 +423,8 @@ export function ProjectFilesTab({
                 <th className="py-3 px-4 font-medium">Status</th>
                 <th className="py-3 px-4 font-medium">Categoria</th>
                 <th className="py-3 px-4 font-medium">Origem</th>
-                <th className="py-3 px-4 font-medium">Assinatura</th>
+                <th className="py-3 px-4 font-medium">Assinatura DGP</th>
+                <th className="py-3 px-4 font-medium">Assinatura Cliente</th>
                 <th className="py-3 px-4 font-medium">Enviado em</th>
                 <th className="py-3 px-4 font-medium text-right">Ações</th>
               </tr>
@@ -303,6 +432,7 @@ export function ProjectFilesTab({
             <tbody className="divide-y divide-[var(--border)]">
               {filtered.map((file) => {
                 const isPdf = file.nomeOriginal.toLowerCase().endsWith(".pdf");
+                const parties = classifySignatureParties(file);
                 const flags: FileReviewFlag[] = Array.isArray(file.reviewFlags)
                   ? file.reviewFlags
                   : [];
@@ -394,23 +524,8 @@ export function ProjectFilesTab({
                         {FILE_UPLOADER_LABELS[file.enviadoPor]}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4">
-                      {!file.exigeAssinatura ? (
-                        <span className="text-xs text-[var(--muted-foreground)]">Não exigida</span>
-                      ) : file.assinaturaValida === true ? (
-                        <Badge variant="success" className="gap-1">
-                          <CheckCircle2 size={11} />
-                          Válida
-                        </Badge>
-                      ) : file.assinaturaValida === false ? (
-                        <Badge variant="danger" className="gap-1">
-                          <XCircle size={11} />
-                          Inválida
-                        </Badge>
-                      ) : (
-                        <Badge variant="warning">Pendente</Badge>
-                      )}
-                    </td>
+                    <td className="py-3 px-4">{renderPartyBadge(parties.dgp)}</td>
+                    <td className="py-3 px-4">{renderPartyBadge(parties.client)}</td>
                     <td className="py-3 px-4 text-xs text-[var(--muted-foreground)]">
                       {formatDate(file.createdAt)}
                     </td>
@@ -476,6 +591,190 @@ export function ProjectFilesTab({
           file={previewFile}
           onClose={() => setPreviewFile(null)}
         />
+      )}
+
+      {emailModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEmailModalOpen(false);
+          }}
+        >
+          <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
+              <div className="flex items-center gap-2">
+                <Mail size={18} className="text-[var(--primary)]" />
+                <h3 className="text-base font-semibold">Enviar Documentos para Assinatura</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEmailModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-[var(--muted)]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="p-3 rounded-lg border border-[var(--border)] bg-[var(--muted)]/30 space-y-1.5">
+                <p className="text-xs font-medium">
+                  Documentos selecionados (Origem: Interno · Status: Pendente assinatura):
+                </p>
+                {pendingInternalFiles.length === 0 ? (
+                  <p className="text-xs text-amber-600">
+                    Nenhum documento interno com status &quot;Pendente assinatura&quot; encontrado.
+                  </p>
+                ) : (
+                  <ul className="text-xs text-[var(--muted-foreground)] list-disc pl-4 space-y-0.5">
+                    {pendingInternalFiles.map((f) => (
+                      <li key={f.id}>{f.nomeOriginal}</li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-[11px] text-[var(--muted-foreground)]">
+                  Todos os arquivos serão anexados individualmente (sem compactar) em um único e-mail.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">E-mail de destino *</label>
+                <input
+                  type="email"
+                  value={emailTo}
+                  onChange={(e) => setEmailTo(e.target.value)}
+                  placeholder="cliente@empresa.com"
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">Assunto</label>
+                <input
+                  type="text"
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">Mensagem (opcional)</label>
+                <textarea
+                  rows={3}
+                  value={emailMessage}
+                  onChange={(e) => setEmailMessage(e.target.value)}
+                  placeholder="Mensagem personalizada para o cliente..."
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+                <button
+                  type="button"
+                  onClick={() => setEmailModalOpen(false)}
+                  className="px-4 py-2 text-sm border border-[var(--border)] rounded-lg hover:bg-[var(--muted)]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={sendingEmail || pendingInternalFiles.length === 0 || !emailTo.trim()}
+                  onClick={async () => {
+                    setSendingEmail(true);
+                    try {
+                      const res = await sendProjectFilesForSignature(projectId, {
+                        to: emailTo.trim(),
+                        subject: emailSubject.trim() || undefined,
+                        message: emailMessage.trim() || undefined,
+                      });
+                      toast.success(
+                        `${res.fileCount} documento(s) enviado(s) para ${res.to}!`,
+                      );
+                      setEmailModalOpen(false);
+                    } catch (err) {
+                      toast.error(
+                        err instanceof Error ? err.message : "Falha ao enviar e-mail",
+                      );
+                    } finally {
+                      setSendingEmail(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-[var(--primary)] text-white rounded-lg font-medium hover:opacity-90 disabled:opacity-50"
+                >
+                  <Mail size={14} />
+                  {sendingEmail ? "Enviando..." : "Enviar E-mail"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {whatsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setWhatsModalOpen(false);
+          }}
+        >
+          <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl shadow-xl w-full max-w-lg">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
+              <div className="flex items-center gap-2">
+                <MessageCircle size={18} className="text-emerald-600" />
+                <h3 className="text-base font-semibold">Lembrete via WhatsApp</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWhatsModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-[var(--muted)]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">Telefone / WhatsApp *</label>
+                <input
+                  type="text"
+                  value={whatsPhone}
+                  onChange={(e) => setWhatsPhone(e.target.value)}
+                  placeholder="(79) 99999-0000"
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">Mensagem</label>
+                <textarea
+                  rows={4}
+                  value={whatsMessage}
+                  onChange={(e) => setWhatsMessage(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">
+                <button
+                  type="button"
+                  onClick={() => setWhatsModalOpen(false)}
+                  className="px-4 py-2 text-sm border border-[var(--border)] rounded-lg hover:bg-[var(--muted)]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={!whatsPhone.replace(/\D/g, "")}
+                  onClick={() => {
+                    const digits = whatsPhone.replace(/\D/g, "");
+                    const normalized = digits.startsWith("55") ? digits : `55${digits}`;
+                    const url = `https://wa.me/${normalized}?text=${encodeURIComponent(whatsMessage)}`;
+                    window.open(url, "_blank", "noopener,noreferrer");
+                    setWhatsModalOpen(false);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <MessageCircle size={14} />
+                  Abrir WhatsApp
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -51,6 +51,24 @@ export interface ProjectClientRef {
   numero?: string | null;
   complemento?: string | null;
   bairro?: string | null;
+  responsavelNome?: string | null;
+  responsavelEmail?: string | null;
+  responsavelTelefone?: string | null;
+  responsavelCargo?: string | null;
+  contacts?: Array<{
+    id: string;
+    role: string;
+    name: string;
+    email: string | null;
+    phone: string | null;
+  }>;
+}
+
+export interface SendForSignatureResult {
+  sent: boolean;
+  to: string;
+  fileCount: number;
+  fileNames: string[];
 }
 
 export interface ProjectContractRef {

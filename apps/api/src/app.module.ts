@@ -15,6 +15,7 @@ import { CadastrosModule } from "./modules/cadastros";
 import { CrmModule } from "./modules/crm";
 import { FinanceiroModule } from "./modules/financeiro";
 import { ProjetosModule } from "./modules/projetos";
+import { UsuariosModule } from "./modules/usuarios";
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { ProjetosModule } from "./modules/projetos";
     CrmModule,
     FinanceiroModule,
     ProjetosModule,
+    UsuariosModule,
   ],
   providers: [
     {

@@ -14,12 +14,18 @@ import {
 import { deleteClient, listClients } from "../api";
 import type { Client } from "../types";
 import { ClientFormModal } from "./client-form-modal";
+import { CrmActivitiesTab } from "./crm-activities-tab";
+import { CrmLeadsTab } from "./crm-leads-tab";
+import { CrmPipelineTab } from "./crm-pipeline-tab";
 import { ImportClientsModal } from "./import-clients-modal";
+
+type CrmTab = "clients" | "leads" | "pipeline" | "activities";
 
 export function ClientsView() {
   const toast = useToast();
   const confirm = useConfirm();
 
+  const [activeTab, setActiveTab] = useState<CrmTab>("clients");
   const [clients, setClients] = useState<Client[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -71,33 +77,68 @@ export function ClientsView() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Clientes (CRM)</h1>
+          <h1 className="text-2xl font-bold tracking-tight">CRM</h1>
           <p className="text-sm text-[var(--muted-foreground)] mt-1">
-            Cadastro mínimo de clientes para vínculo com projetos e contratos.
+            Clientes (Contas), Leads, Pipeline de Oportunidades e Atividades comerciais.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setImportOpen(true)}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 border border-[var(--border)] rounded-lg text-sm font-medium hover:bg-[var(--muted)] transition-colors"
-          >
-            <Upload size={16} />
-            Importar em Lote (.xlsx)
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
-          >
-            <Plus size={16} />
-            Novo Cliente
-          </button>
-        </div>
+        {activeTab === "clients" && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex items-center justify-center gap-2 px-3.5 py-2 border border-[var(--border)] rounded-lg text-sm font-medium hover:bg-[var(--muted)] transition-colors"
+            >
+              <Upload size={16} />
+              Importar em Lote (.xlsx)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
+            >
+              <Plus size={16} />
+              Novo Cliente
+            </button>
+          </div>
+        )}
       </div>
+
+      <div className="border-b border-[var(--border)] flex gap-2 overflow-x-auto">
+        {(
+          [
+            { key: "clients", label: "Clientes (Contas)" },
+            { key: "leads", label: "Leads" },
+            { key: "pipeline", label: "Pipeline (Kanban)" },
+            { key: "activities", label: "Atividades" },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setActiveTab(t.key)}
+            className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+              activeTab === t.key
+                ? "border-[var(--primary)] text-[var(--primary)]"
+                : "border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "leads" ? (
+        <CrmLeadsTab onConverted={() => void load(search)} />
+      ) : activeTab === "pipeline" ? (
+        <CrmPipelineTab />
+      ) : activeTab === "activities" ? (
+        <CrmActivitiesTab />
+      ) : (
+        <>
 
       <div className="relative max-w-sm">
         <Search
@@ -225,6 +266,8 @@ export function ClientsView() {
         onClose={() => setImportOpen(false)}
         onImported={() => void load(search)}
       />
+        </>
+      )}
     </div>
   );
 }

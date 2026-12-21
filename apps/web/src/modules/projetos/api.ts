@@ -16,6 +16,7 @@ import type {
   ProjectOverviewData,
   ProjectSummary,
   ProjectTeamMember,
+  SendForSignatureResult,
   UpdateProjectInput,
 } from "./types";
 
@@ -256,4 +257,17 @@ export function projectFileDownloadUrl(projectId: string, fileId: string): strin
 
 export function projectFilePreviewUrl(projectId: string, fileId: string): string {
   return `${API_URL}/api/projetos/${projectId}/files/${fileId}/preview`;
+}
+
+export function sendProjectFilesForSignature(
+  projectId: string,
+  data: { to?: string; subject?: string; message?: string },
+): Promise<SendForSignatureResult> {
+  return apiFetch<SendForSignatureResult>(
+    `/projetos/${projectId}/files/send-for-signature`,
+    {
+      method: "POST",
+      body: JSON.stringify(data),
+    },
+  );
 }

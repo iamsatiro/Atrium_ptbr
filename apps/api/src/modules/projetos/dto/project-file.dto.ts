@@ -1,5 +1,13 @@
 import { Transform } from "class-transformer";
-import { IsBoolean, IsEnum, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import {
+  IsBoolean,
+  IsEmail,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from "class-validator";
 import { FileCategory, FileUploader } from "@atrium/database";
 import { DOCUMENT_STATUSES, type DocumentStatusValue } from "@atrium/shared";
 
@@ -60,4 +68,20 @@ export class UpdateFileValidationDto {
   @IsString()
   @IsIn(DOCUMENT_STATUSES)
   statusDocumento?: DocumentStatusValue | null;
+}
+
+export class SendFilesForSignatureDto {
+  @IsOptional()
+  @IsEmail()
+  to?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  subject?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  message?: string;
 }
