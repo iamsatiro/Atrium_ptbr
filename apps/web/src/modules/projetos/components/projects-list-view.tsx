@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckSquare, FileText, Flame, Plus, Search } from "lucide-react";
+import { CheckSquare, FileText, Flame, Plus, Search, Upload } from "lucide-react";
 import {
   PROJECT_INTERNAL_STATUSES,
   PROJECT_INTERNAL_STATUS_LABELS,
@@ -19,8 +19,15 @@ import {
   formatNumber,
   useToast,
 } from "@/core";
-import { listProjects } from "../api";
-import type { ProjectSummary } from "../types";
+import {
+  listProjectTags,
+  listProjectTypes,
+  type ProjectTag,
+  type ProjectType,
+} from "@/modules/cadastros";
+import { listProjects, listProjectTeamMembers } from "../api";
+import type { ProjectSummary, ProjectTeamMember } from "../types";
+import { ImportProjectsModal } from "./import-projects-modal";
 import { ProjectFormModal } from "./project-form-modal";
 
 function statusVariant(status: string): "default" | "success" | "warning" | "danger" | "info" | "muted" {
@@ -45,11 +52,34 @@ export function ProjectsListView() {
   const toast = useToast();
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [projectTypes, setProjectTypes] = useState<ProjectType[]>([]);
+  const [tags, setTags] = useState<ProjectTag[]>([]);
+  const [teamMembers, setTeamMembers] = useState<ProjectTeamMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [templateType, setTemplateType] = useState<TemplateTypeValue | "">("");
   const [internalStatus, setInternalStatus] = useState("");
+  const [projectTypeId, setProjectTypeId] = useState("");
+  const [responsibleUserId, setResponsibleUserId] = useState("");
+  const [tagId, setTagId] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+
+  useEffect(() => {
+    Promise.all([
+      listProjectTypes(true),
+      listProjectTags(true),
+      listProjectTeamMembers(),
+    ])
+      .then(([types, tagList, members]) => {
+        setProjectTypes(types);
+        setTags(tagList);
+        setTeamMembers(members);
+      })
+      .catch(() => {
+        // non-blocking
+      });
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,6 +88,9 @@ export function ProjectsListView() {
         search,
         templateType,
         internalStatus,
+        projectTypeId,
+        responsibleUserId,
+        tagId,
       });
       setProjects(data);
     } catch (err) {
@@ -65,7 +98,7 @@ export function ProjectsListView() {
     } finally {
       setLoading(false);
     }
-  }, [search, templateType, internalStatus, toast]);
+  }, [search, templateType, internalStatus, projectTypeId, responsibleUserId, tagId, toast]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -87,14 +120,24 @@ export function ProjectsListView() {
             Módulo 1 ativo · Gestão técnica, checklists e documentos PSCIP / CBMSE.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
-        >
-          <Plus size={16} />
-          Novo Projeto
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 border border-[var(--border)] rounded-lg text-sm font-medium hover:bg-[var(--muted)] transition-colors"
+          >
+            <Upload size={16} />
+            Importar em Lote (.xlsx)
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
+          >
+            <Plus size={16} />
+            Novo Projeto
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -118,8 +161,8 @@ export function ProjectsListView() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-[220px] max-w-md">
           <Search
             size={16}
             className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
@@ -132,6 +175,42 @@ export function ProjectsListView() {
             className="w-full pl-9 pr-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
           />
         </div>
+        <select
+          value={projectTypeId}
+          onChange={(e) => setProjectTypeId(e.target.value)}
+          className="px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+        >
+          <option value="">Todos os tipos</option>
+          {projectTypes.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={responsibleUserId}
+          onChange={(e) => setResponsibleUserId(e.target.value)}
+          className="px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+        >
+          <option value="">Todos os responsáveis</option>
+          {teamMembers.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={tagId}
+          onChange={(e) => setTagId(e.target.value)}
+          className="px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+        >
+          <option value="">Todas as TAGs</option>
+          {tags.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
         <select
           value={templateType}
           onChange={(e) => setTemplateType(e.target.value as TemplateTypeValue | "")}
@@ -252,6 +331,12 @@ export function ProjectsListView() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onCreated={(created) => router.push(`/dashboard/projetos/${created.id}`)}
+      />
+
+      <ImportProjectsModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => void load()}
       />
     </div>
   );

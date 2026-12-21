@@ -1,5 +1,14 @@
-import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import { Type } from "class-transformer";
+import {
+  IsArray,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateNested,
+} from "class-validator";
 import { CLIENT_TYPES } from "@atrium/shared";
+import { ClientContactInputDto } from "./create-client.dto";
 
 export class UpdateClientDto {
   @IsOptional()
@@ -41,4 +50,30 @@ export class UpdateClientDto {
   @IsString()
   @MaxLength(120)
   bairro?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  responsavelNome?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  responsavelEmail?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  responsavelTelefone?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  responsavelCargo?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ClientContactInputDto)
+  contacts?: ClientContactInputDto[];
 }

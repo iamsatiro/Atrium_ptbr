@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
-import { CLIENT_TYPES, CLIENT_TYPE_LABELS } from "@atrium/shared";
+import { Plus, Trash2, X } from "lucide-react";
+import {
+  CLIENT_CONTACT_ROLES,
+  CLIENT_CONTACT_ROLE_LABELS,
+  CLIENT_TYPES,
+  CLIENT_TYPE_LABELS,
+  type ClientContactRoleValue,
+} from "@atrium/shared";
 import { useToast } from "@/core";
 import { createClient, updateClient } from "../api";
-import type { Client } from "../types";
+import type { Client, ClientContactInput } from "../types";
 
 interface ClientFormModalProps {
   open: boolean;
@@ -31,6 +37,11 @@ export function ClientFormModal({
   const [numero, setNumero] = useState("");
   const [complemento, setComplemento] = useState("");
   const [bairro, setBairro] = useState("");
+  const [responsavelNome, setResponsavelNome] = useState("");
+  const [responsavelCargo, setResponsavelCargo] = useState("");
+  const [responsavelEmail, setResponsavelEmail] = useState("");
+  const [responsavelTelefone, setResponsavelTelefone] = useState("");
+  const [contacts, setContacts] = useState<ClientContactInput[]>([]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -43,6 +54,18 @@ export function ClientFormModal({
     setNumero(client?.numero ?? "");
     setComplemento(client?.complemento ?? "");
     setBairro(client?.bairro ?? "");
+    setResponsavelNome(client?.responsavelNome ?? "");
+    setResponsavelCargo(client?.responsavelCargo ?? "");
+    setResponsavelEmail(client?.responsavelEmail ?? "");
+    setResponsavelTelefone(client?.responsavelTelefone ?? "");
+    setContacts(
+      (client?.contacts ?? []).map((c) => ({
+        role: c.role,
+        name: c.name,
+        email: c.email ?? "",
+        phone: c.phone ?? "",
+      })),
+    );
   }, [open, client]);
 
   if (!open) return null;
@@ -53,17 +76,36 @@ export function ClientFormModal({
       toast.error("Informe o nome do cliente.");
       return;
     }
+    const nonEmptyContacts = contacts.filter(
+      (c) => c.name.trim() || c.email?.trim() || c.phone?.trim(),
+    );
+    if (nonEmptyContacts.some((c) => !c.name.trim())) {
+      toast.error("Informe o nome de todos os contatos adicionais preenchidos.");
+      return;
+    }
     setSaving(true);
     try {
+      const optionalVal = (v: string) =>
+        isEditing ? v.trim() : v.trim() || undefined;
       const payload = {
         tipo,
         nome: nome.trim(),
-        cnpj: cnpj.trim() || undefined,
-        cep: cep.trim() || undefined,
-        logradouro: logradouro.trim() || undefined,
-        numero: numero.trim() || undefined,
-        complemento: complemento.trim() || undefined,
-        bairro: bairro.trim() || undefined,
+        cnpj: optionalVal(cnpj),
+        cep: optionalVal(cep),
+        logradouro: optionalVal(logradouro),
+        numero: optionalVal(numero),
+        complemento: optionalVal(complemento),
+        bairro: optionalVal(bairro),
+        responsavelNome: optionalVal(responsavelNome),
+        responsavelCargo: optionalVal(responsavelCargo),
+        responsavelEmail: optionalVal(responsavelEmail),
+        responsavelTelefone: optionalVal(responsavelTelefone),
+        contacts: nonEmptyContacts.map((c) => ({
+          role: c.role,
+          name: c.name.trim(),
+          email: c.email?.trim() || undefined,
+          phone: c.phone?.trim() || undefined,
+        })),
       };
       const saved = client
         ? await updateClient(client.id, payload)
@@ -85,7 +127,7 @@ export function ClientFormModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="bg-[var(--background)] border border-[var(--border)] rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
           <h2 className="text-base font-semibold">
             {isEditing ? "Editar Cliente" : "Novo Cliente"}
@@ -218,6 +260,168 @@ export function ClientFormModal({
                 className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
               />
             </div>
+          </div>
+
+          <div className="pt-3 border-t border-[var(--border)] space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Responsável
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label htmlFor="client-resp-nome" className="text-xs font-medium">
+                  Nome do Responsável
+                </label>
+                <input
+                  id="client-resp-nome"
+                  type="text"
+                  value={responsavelNome}
+                  onChange={(e) => setResponsavelNome(e.target.value)}
+                  placeholder="Ex: Maria Silva"
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="client-resp-cargo" className="text-xs font-medium">
+                  Cargo
+                </label>
+                <input
+                  id="client-resp-cargo"
+                  type="text"
+                  value={responsavelCargo}
+                  onChange={(e) => setResponsavelCargo(e.target.value)}
+                  placeholder="Ex: Síndico, Gerente Predial"
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="client-resp-email" className="text-xs font-medium">
+                  E-mail
+                </label>
+                <input
+                  id="client-resp-email"
+                  type="email"
+                  value={responsavelEmail}
+                  onChange={(e) => setResponsavelEmail(e.target.value)}
+                  placeholder="responsavel@empresa.com"
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="client-resp-tel" className="text-xs font-medium">
+                  Telefone
+                </label>
+                <input
+                  id="client-resp-tel"
+                  type="text"
+                  value={responsavelTelefone}
+                  onChange={(e) => setResponsavelTelefone(e.target.value)}
+                  placeholder="(79) 99999-0000"
+                  className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[var(--border)] space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                Contatos Adicionais
+              </h3>
+              <button
+                type="button"
+                onClick={() =>
+                  setContacts((prev) => [
+                    ...prev,
+                    { role: "SUPERVISOR", name: "", email: "", phone: "" },
+                  ])
+                }
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--primary)] hover:underline"
+              >
+                <Plus size={14} />
+                Adicionar contato
+              </button>
+            </div>
+
+            {contacts.length === 0 ? (
+              <p className="text-xs text-[var(--muted-foreground)]">
+                Nenhum contato adicional (Supervisor, Encarregado, Procurador).
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {contacts.map((contact, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded-lg border border-[var(--border)] bg-[var(--muted)]/20 items-center"
+                  >
+                    <select
+                      aria-label={`Função do contato ${idx + 1}`}
+                      value={contact.role}
+                      onChange={(e) => {
+                        const role = e.target.value as ClientContactRoleValue;
+                        setContacts((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, role } : item)),
+                        );
+                      }}
+                      className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    >
+                      {CLIENT_CONTACT_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {CLIENT_CONTACT_ROLE_LABELS[r]}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={contact.name}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setContacts((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, name: val } : item)),
+                        );
+                      }}
+                      placeholder="Nome *"
+                      className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    />
+                    <input
+                      type="email"
+                      value={contact.email ?? ""}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setContacts((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, email: val } : item)),
+                        );
+                      }}
+                      placeholder="E-mail"
+                      className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                    />
+                    <div className="sm:col-span-3 flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={contact.phone ?? ""}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setContacts((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, phone: val } : item)),
+                          );
+                        }}
+                        placeholder="Telefone"
+                        className="w-full px-2.5 py-1.5 text-xs border border-[var(--border)] rounded-lg bg-[var(--background)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setContacts((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-1.5 rounded-lg hover:bg-red-500/10 text-[var(--muted-foreground)] hover:text-red-600 shrink-0"
+                        title="Remover contato"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border)]">

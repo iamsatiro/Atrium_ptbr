@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
+  AlertTriangle,
   CheckCircle2,
   Download,
   Eye,
@@ -13,17 +14,23 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  DOCUMENT_STATUSES,
+  DOCUMENT_STATUS_LABELS,
+  DOCUMENT_TYPES,
   FILE_CATEGORIES,
   FILE_CATEGORY_LABELS,
   FILE_UPLOADERS,
   FILE_UPLOADER_LABELS,
+  type DocumentStatusValue,
   type FileCategoryValue,
+  type FileReviewFlag,
   type FileUploaderValue,
 } from "@atrium/shared";
 import { Badge, EmptyState, formatDate, useConfirm, useToast } from "@/core";
 import {
   deleteProjectFile,
   projectFileDownloadUrl,
+  updateProjectFileValidation,
   uploadProjectFile,
 } from "../api";
 import type { ProjectFile } from "../types";
@@ -77,6 +84,8 @@ export function ProjectFilesTab({
   const [signatureFilter, setSignatureFilter] = useState<SignatureFilter>("TODAS");
   const [uploadCategory, setUploadCategory] = useState<FileCategoryValue>("DOCUMENTOS");
   const [uploadBy, setUploadBy] = useState<FileUploaderValue>("INTERNO");
+  const [uploadRevisao, setUploadRevisao] = useState("R00");
+  const [uploadTipoDocumento, setUploadTipoDocumento] = useState("");
   const [exigeAssinatura, setExigeAssinatura] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -98,6 +107,8 @@ export function ProjectFilesTab({
         categoria: uploadCategory,
         enviadoPor: uploadBy,
         exigeAssinatura,
+        revisao: uploadRevisao,
+        tipoDocumento: uploadTipoDocumento || undefined,
       });
       onChange([created, ...files]);
       if (exigeAssinatura && created.assinaturaValida === false) {
@@ -142,7 +153,7 @@ export function ProjectFilesTab({
       {/* Área de Upload */}
       <div className="border border-[var(--border)] rounded-xl p-5 space-y-4 bg-[var(--muted)]/20">
         <h3 className="text-sm font-semibold">Enviar Arquivo</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <div className="space-y-1">
             <label className="text-xs font-medium">Categoria</label>
             <select
@@ -156,6 +167,31 @@ export function ProjectFilesTab({
                 </option>
               ))}
             </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium">Tipo de Documento</label>
+            <select
+              value={uploadTipoDocumento}
+              onChange={(e) => setUploadTipoDocumento(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            >
+              <option value="">Selecionar tipo...</option>
+              {DOCUMENT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium">Revisão</label>
+            <input
+              type="text"
+              value={uploadRevisao}
+              onChange={(e) => setUploadRevisao(e.target.value)}
+              placeholder="Ex: R00"
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
           </div>
           <div className="space-y-1">
             <label className="text-xs font-medium">Enviado por</label>
@@ -254,6 +290,9 @@ export function ProjectFilesTab({
             <thead className="bg-[var(--muted)]/60 border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)]">
               <tr>
                 <th className="py-3 px-4 font-medium">Arquivo</th>
+                <th className="py-3 px-4 font-medium">Revisão</th>
+                <th className="py-3 px-4 font-medium">Tipo</th>
+                <th className="py-3 px-4 font-medium">Status</th>
                 <th className="py-3 px-4 font-medium">Categoria</th>
                 <th className="py-3 px-4 font-medium">Origem</th>
                 <th className="py-3 px-4 font-medium">Assinatura</th>
@@ -264,10 +303,88 @@ export function ProjectFilesTab({
             <tbody className="divide-y divide-[var(--border)]">
               {filtered.map((file) => {
                 const isPdf = file.nomeOriginal.toLowerCase().endsWith(".pdf");
+                const flags: FileReviewFlag[] = Array.isArray(file.reviewFlags)
+                  ? file.reviewFlags
+                  : [];
+                const tooltipText = flags
+                  .map((fl) =>
+                    fl.expected
+                      ? `${fl.message} (Esperado: ${fl.expected}${fl.found ? ` | Encontrado: ${fl.found}` : ""})`
+                      : fl.message,
+                  )
+                  .join("\n");
+                const hasOver5Mb = flags.some((fl) => fl.code === "FILE_OVER_5MB");
+                const hasNonPdf = flags.some((fl) => fl.code === "NON_PDF_FILE");
+                const hasDataDivergence = flags.some((fl) =>
+                  [
+                    "CNPJ_MISMATCH",
+                    "CEP_MISMATCH",
+                    "ADDRESS_MISMATCH",
+                    "PROJECT_DATA_MISSING",
+                  ].includes(fl.code),
+                );
                 return (
                   <tr key={file.id} className="hover:bg-[var(--muted)]/30">
-                    <td className="py-3 px-4 font-medium max-w-xs truncate">
-                      {file.nomeOriginal}
+                    <td className="py-3 px-4 max-w-xs">
+                      <div className="font-medium truncate">{file.nomeOriginal}</div>
+                      {flags.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1" title={tooltipText}>
+                          {hasOver5Mb && (
+                            <Badge variant="warning" className="gap-1 text-[10px]">
+                              <AlertTriangle size={10} />
+                              {">"} 5 MB
+                            </Badge>
+                          )}
+                          {hasNonPdf && (
+                            <Badge variant="warning" className="gap-1 text-[10px]">
+                              <AlertTriangle size={10} />
+                              Não é PDF
+                            </Badge>
+                          )}
+                          {hasDataDivergence && (
+                            <Badge variant="danger" className="gap-1 text-[10px]">
+                              <AlertTriangle size={10} />
+                              Divergência de dados
+                            </Badge>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-xs font-mono">
+                      {file.revisao || "—"}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-[var(--muted-foreground)] max-w-[160px] truncate">
+                      {file.tipoDocumento || "—"}
+                    </td>
+                    <td className="py-3 px-4">
+                      <select
+                        aria-label={`Status do documento ${file.nomeOriginal}`}
+                        value={file.statusDocumento ?? ""}
+                        onChange={async (e) => {
+                          const nextStatus = (e.target.value || null) as DocumentStatusValue | null;
+                          try {
+                            const updated = await updateProjectFileValidation(
+                              projectId,
+                              file.id,
+                              { statusDocumento: nextStatus },
+                            );
+                            onChange(files.map((f) => (f.id === updated.id ? updated : f)));
+                            toast.success("Status atualizado.");
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error ? err.message : "Erro ao atualizar status",
+                            );
+                          }
+                        }}
+                        className="px-2 py-1 text-xs border border-[var(--border)] rounded-md bg-[var(--background)]"
+                      >
+                        <option value="">Sem status</option>
+                        {DOCUMENT_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {DOCUMENT_STATUS_LABELS[st]}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td className="py-3 px-4">
                       <Badge variant="muted">{FILE_CATEGORY_LABELS[file.categoria]}</Badge>

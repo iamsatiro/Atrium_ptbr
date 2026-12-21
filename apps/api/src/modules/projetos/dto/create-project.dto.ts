@@ -1,6 +1,7 @@
 import { Type } from "class-transformer";
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -25,7 +26,11 @@ export class CreateProjectDto {
 
   @IsOptional()
   @IsString()
-  contractId?: string | null;
+  projectTypeId?: string | null;
+
+  @IsOptional()
+  @IsString()
+  responsibleUserId?: string | null;
 
   @IsOptional()
   @IsEnum(TemplateType)
@@ -40,6 +45,11 @@ export class CreateProjectDto {
   @IsString()
   @MaxLength(60)
   clientStatus?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  numeroProcessoAtual?: string | null;
 
   @IsOptional()
   @IsString()
@@ -80,6 +90,61 @@ export class CreateProjectDto {
   @IsNumber()
   @Min(0)
   cargaIncendio?: number | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  valorDae?: number | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  riscosEspeciais?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  observacoes?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  sameAddressAsClient?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  edificacaoCep?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  edificacaoLogradouro?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  edificacaoNumero?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  edificacaoComplemento?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  edificacaoBairro?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tagIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  serviceIds?: string[];
 
   @IsOptional()
   @IsArray()

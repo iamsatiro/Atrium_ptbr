@@ -201,4 +201,44 @@ describe("ProjectFilesService (Feature 001)", () => {
     const preview = await service.preview("org_1", "proj_1", "file_pdf");
     expect(preview.nomeOriginal).toBe("prancha.pdf");
   });
+
+  it("gera reviewFlags para arquivo > 5 MB e atualiza revisao/tipoDocumento/statusDocumento", async () => {
+    const prisma = createMockPrisma({
+      id: "file_1",
+      projectId: "proj_1",
+      nomeOriginal: "planta.dwg",
+      caminhoArquivo: "k",
+      exigeAssinatura: false,
+      assinaturaValida: null,
+      relatorioValidacao: null,
+    });
+    const service = new ProjectFilesService(
+      prisma as unknown as PrismaService,
+      createMockStorage(),
+      createMockValidator() as unknown as SignatureValidatorService,
+    );
+
+    const largeNonPdf = {
+      originalname: "planta.dwg",
+      mimetype: "application/acad",
+      size: 6 * 1024 * 1024,
+      buffer: Buffer.from("dwg"),
+    } as Express.Multer.File;
+
+    const created = await service.upload("org_1", "proj_1", largeNonPdf, {
+      revisao: "R00",
+      tipoDocumento: "Planta 01",
+    });
+
+    const flags = (created.reviewFlags as Array<{ code: string }>) ?? [];
+    expect(flags.map((f) => f.code)).toContain("FILE_OVER_5MB");
+    expect(flags.map((f) => f.code)).toContain("NON_PDF_FILE");
+
+    const updated = await service.updateValidation("org_1", "proj_1", "file_1", {
+      revisao: "R01",
+      statusDocumento: "APROVADO_CBMSE",
+    });
+    expect(updated.revisao).toBe("R01");
+    expect(updated.statusDocumento).toBe("APROVADO_CBMSE");
+  });
 });

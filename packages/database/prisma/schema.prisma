@@ -19,9 +19,11 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  sessions Session[]
-  accounts Account[]
-  members  Member[]
+  sessions            Session[]
+  accounts            Account[]
+  members             Member[]
+  responsibleProjects Project[]        @relation("ProjectResponsible")
+  projectComments     ProjectComment[]
 
   @@map("user")
 }
@@ -85,11 +87,16 @@ model Organization {
   updatedAt DateTime @updatedAt
   metadata  String?
 
-  members     Member[]
-  invitations Invitation[]
-  clients     Client[]
-  contracts   Contract[]
-  projects    Project[]
+  members         Member[]
+  invitations     Invitation[]
+  clients         Client[]
+  clientContacts  ClientContact[]
+  contracts       Contract[]
+  projects        Project[]
+  projectTags     ProjectTag[]
+  projectTypes    ProjectType[]
+  projectServices ProjectService[]
+  projectComments ProjectComment[]
 
   @@map("organization")
 }
@@ -155,26 +162,59 @@ enum FileUploader {
 
 // ─── Módulo: CRM ───
 
-model Client {
-  id             String   @id @default(cuid())
-  organizationId String
-  tipo           String   @default("PJ")
-  nome           String
-  cnpj           String?
-  cep            String?
-  logradouro     String?
-  numero         String?
-  complemento    String?
-  bairro         String?
-  createdAt      DateTime @default(now())
+enum ClientContactRole {
+  SUPERVISOR
+  ENCARREGADO
+  PROCURADOR
+  OUTRO
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@map("client_contact_role")
+}
+
+model Client {
+  id                  String   @id @default(cuid())
+  organizationId      String
+  tipo                String   @default("PJ")
+  nome                String
+  cnpj                String?
+  cep                 String?
+  logradouro          String?
+  numero              String?
+  complemento         String?
+  bairro              String?
+  responsavelNome     String?
+  responsavelEmail    String?
+  responsavelTelefone String?
+  responsavelCargo    String?
+  createdAt           DateTime @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   contracts    Contract[]
   projects     Project[]
+  contacts     ClientContact[]
 
   @@index([organizationId])
   @@index([cnpj])
   @@map("client")
+}
+
+model ClientContact {
+  id             String            @id @default(cuid())
+  organizationId String
+  clientId       String
+  role           ClientContactRole @default(OUTRO)
+  name           String
+  email          String?
+  phone          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client       Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([clientId])
+  @@map("client_contact")
 }
 
 // ─── Módulo: Financeiro ───
@@ -203,32 +243,51 @@ model Project {
   id                   String       @id @default(cuid())
   organizationId       String
   titulo               String
-  clientId             String
-  contractId           String?
-  templateType         TemplateType @default(COMPLETO)
-  internalStatus       String       @default("EM_ELABORACAO")
-  clientStatus         String       @default("EM_ANDAMENTO")
-  processoAnterior     String?
-  classificacao        String?
-  lotacao              Int?
-  pavimentos           Int?
-  altura               Float?
-  area                 Float?
-  cargaIncendio        Float?
-  servicosSelecionados Json         @default("[]")
-  datasCBMSE           Json         @default("{}")
-  createdAt            DateTime     @default(now())
-  updatedAt            DateTime     @updatedAt
+  clientId              String
+  contractId            String?
+  projectTypeId         String?
+  responsibleUserId     String?
+  templateType          TemplateType @default(COMPLETO)
+  internalStatus        String       @default("EM_ELABORACAO")
+  clientStatus          String       @default("EM_ANDAMENTO")
+  numeroProcessoAtual   String?
+  processoAnterior      String?
+  classificacao         String?
+  lotacao               Int?
+  pavimentos            Int?
+  altura                Float?
+  area                  Float?
+  cargaIncendio         Float?
+  valorDae              Decimal?     @db.Decimal(12, 2)
+  riscosEspeciais       String?
+  observacoes           String?
+  sameAddressAsClient   Boolean      @default(true)
+  edificacaoCep         String?
+  edificacaoLogradouro  String?
+  edificacaoNumero      String?
+  edificacaoComplemento String?
+  edificacaoBairro      String?
+  servicosSelecionados  Json         @default("[]")
+  datasCBMSE            Json         @default("{}")
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
 
-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  client          Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  contract        Contract?        @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  organization    Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  client          Client               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  contract        Contract?            @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  projectType     ProjectType?         @relation(fields: [projectTypeId], references: [id], onDelete: SetNull)
+  responsibleUser User?                @relation("ProjectResponsible", fields: [responsibleUserId], references: [id], onDelete: SetNull)
   checklistGroups ChecklistGroup[]
   files           ProjectFile[]
+  tagLinks        ProjectTagLink[]
+  serviceLinks    ProjectServiceLink[]
+  comments        ProjectComment[]
 
   @@index([organizationId])
   @@index([clientId])
   @@index([contractId])
+  @@index([projectTypeId])
+  @@index([responsibleUserId])
   @@map("project")
 }
 
@@ -268,10 +327,111 @@ model ProjectFile {
   exigeAssinatura    Boolean      @default(false)
   assinaturaValida   Boolean?
   relatorioValidacao Json?
+  revisao            String?
+  tipoDocumento      String?
+  statusDocumento    String?
+  reviewFlags        Json?
   createdAt          DateTime     @default(now())
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId, categoria])
   @@map("project_file")
+}
+
+// ─── Módulo: Cadastros Auxiliares ───
+
+model ProjectTag {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  color          String   @default("#0f766e")
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projects     ProjectTagLink[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+  @@map("project_tag")
+}
+
+model ProjectType {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projects     Project[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active])
+  @@map("project_type")
+}
+
+model ProjectService {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  active         Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  projects     ProjectServiceLink[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId, active, sortOrder])
+  @@map("project_service")
+}
+
+model ProjectTagLink {
+  projectId String
+  tagId     String
+  createdAt DateTime @default(now())
+
+  project Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tag     ProjectTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, tagId])
+  @@index([tagId])
+  @@map("project_tag_link")
+}
+
+model ProjectServiceLink {
+  projectId String
+  serviceId String
+  createdAt DateTime @default(now())
+
+  project Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  service ProjectService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, serviceId])
+  @@index([serviceId])
+  @@map("project_service_link")
+}
+
+model ProjectComment {
+  id               String   @id @default(cuid())
+  organizationId   String
+  projectId        String
+  authorId         String
+  content          String
+  mentionedUserIds String[] @default([])
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project      Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author       User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, projectId, createdAt])
+  @@index([authorId])
+  @@map("project_comment")
 }

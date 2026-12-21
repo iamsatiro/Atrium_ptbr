@@ -23,6 +23,7 @@ import type {
   UpdateFileValidationDto,
   UploadProjectFileDto,
 } from "./dto/project-file.dto";
+import { evaluateDocumentReviewRules } from "./document-validation/document-validation-rules";
 import { SignatureValidatorService } from "./signature/signature-validator.service";
 
 async function readStreamToBuffer(
@@ -56,11 +57,28 @@ export class ProjectFilesService {
   private async assertProjectInOrg(organizationId: string, projectId: string) {
     const project = await this.prisma.project.findFirst({
       where: { id: projectId, organizationId },
-      select: { id: true },
+      select: {
+        id: true,
+        sameAddressAsClient: true,
+        edificacaoCep: true,
+        edificacaoLogradouro: true,
+        edificacaoNumero: true,
+        edificacaoBairro: true,
+        client: {
+          select: {
+            cnpj: true,
+            cep: true,
+            logradouro: true,
+            numero: true,
+            bairro: true,
+          },
+        },
+      },
     });
     if (!project) {
       throw new NotFoundException("Projeto não encontrado");
     }
+    return project;
   }
 
   async findAll(
@@ -84,7 +102,7 @@ export class ProjectFilesService {
     file: Express.Multer.File,
     dto: UploadProjectFileDto,
   ) {
-    await this.assertProjectInOrg(organizationId, projectId);
+    const project = await this.assertProjectInOrg(organizationId, projectId);
 
     if (!file) {
       throw new BadRequestException("Nenhum arquivo enviado");
@@ -105,19 +123,43 @@ export class ProjectFilesService {
     await this.storage.upload(storageKey, body, file.size, contentType);
 
     const exigeAssinatura = dto.exigeAssinatura ?? false;
+    const isPdf = extension === ".pdf";
+    let fileBuffer: Buffer | null = null;
+    if (exigeAssinatura || isPdf) {
+      fileBuffer = file.path
+        ? await readFile(file.path)
+        : Buffer.from(file.buffer ?? []);
+    }
+
     let assinaturaValida: boolean | null = null;
     let relatorioValidacao: Prisma.InputJsonValue | typeof Prisma.JsonNull | undefined;
 
-    if (exigeAssinatura) {
-      const pdfBuffer = file.path
-        ? await readFile(file.path)
-        : Buffer.from(file.buffer ?? []);
+    if (exigeAssinatura && fileBuffer) {
       const result = await this.signatureValidator.validateBuffer(
-        pdfBuffer,
+        fileBuffer,
         file.originalname || safeName,
       );
       assinaturaValida = result.assinaturaValida;
       relatorioValidacao = result.relatorioValidacao as unknown as Prisma.InputJsonValue;
+    }
+
+    const { reviewFlags, extractedValorDae } = evaluateDocumentReviewRules({
+      fileName: file.originalname || safeName,
+      mimetype: file.mimetype,
+      sizeBytes: file.size ?? fileBuffer?.length ?? 0,
+      buffer: fileBuffer,
+      tipoDocumento: dto.tipoDocumento,
+      projectContext: project,
+    });
+
+    if (
+      extractedValorDae !== null &&
+      typeof this.prisma.project.update === "function"
+    ) {
+      await this.prisma.project.update({
+        where: { id: projectId },
+        data: { valorDae: extractedValorDae },
+      });
     }
 
     return this.prisma.projectFile.create({
@@ -130,6 +172,14 @@ export class ProjectFilesService {
         exigeAssinatura,
         assinaturaValida,
         ...(relatorioValidacao !== undefined ? { relatorioValidacao } : {}),
+        ...(dto.revisao !== undefined ? { revisao: dto.revisao.trim() || null } : {}),
+        ...(dto.tipoDocumento !== undefined
+          ? { tipoDocumento: dto.tipoDocumento.trim() || null }
+          : {}),
+        ...(dto.statusDocumento !== undefined
+          ? { statusDocumento: dto.statusDocumento }
+          : {}),
+        reviewFlags: reviewFlags as unknown as Prisma.InputJsonValue,
       },
     });
   }
@@ -200,6 +250,13 @@ export class ProjectFilesService {
           exigeAssinatura: true,
           assinaturaValida: result.assinaturaValida,
           relatorioValidacao: result.relatorioValidacao as unknown as Prisma.InputJsonValue,
+          ...(dto.revisao !== undefined ? { revisao: dto.revisao?.trim() || null } : {}),
+          ...(dto.tipoDocumento !== undefined
+            ? { tipoDocumento: dto.tipoDocumento?.trim() || null }
+            : {}),
+          ...(dto.statusDocumento !== undefined
+            ? { statusDocumento: dto.statusDocumento }
+            : {}),
         },
       });
     }
@@ -209,6 +266,13 @@ export class ProjectFilesService {
       data: {
         ...(dto.exigeAssinatura !== undefined
           ? { exigeAssinatura: dto.exigeAssinatura }
+          : {}),
+        ...(dto.revisao !== undefined ? { revisao: dto.revisao?.trim() || null } : {}),
+        ...(dto.tipoDocumento !== undefined
+          ? { tipoDocumento: dto.tipoDocumento?.trim() || null }
+          : {}),
+        ...(dto.statusDocumento !== undefined
+          ? { statusDocumento: dto.statusDocumento }
           : {}),
       },
     });

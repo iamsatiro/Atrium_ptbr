@@ -7,15 +7,22 @@ import {
   PROJECT_CLIENT_STATUS_LABELS,
   PROJECT_INTERNAL_STATUSES,
   PROJECT_INTERNAL_STATUS_LABELS,
-  SERVICOS_DISPONIVEIS,
   TEMPLATE_TYPES,
   TEMPLATE_TYPE_LABELS,
   type DatasCBMSE,
   type TemplateTypeValue,
 } from "@atrium/shared";
 import { useToast } from "@/core";
-import { updateProject } from "../api";
-import type { Project } from "../types";
+import {
+  listProjectServices,
+  listProjectTags,
+  listProjectTypes,
+  type ProjectServiceItem,
+  type ProjectTag,
+  type ProjectType,
+} from "@/modules/cadastros";
+import { listProjectTeamMembers, updateProject } from "../api";
+import type { Project, ProjectTeamMember } from "../types";
 
 const CBMSE_FIELDS: { key: keyof DatasCBMSE; label: string }[] = [
   { key: "dataProtocolo", label: "Data do Protocolo" },
@@ -38,10 +45,20 @@ export function ProjectTechnicalTab({
   const toast = useToast();
   const [saving, setSaving] = useState(false);
 
+  const [projectTypes, setProjectTypes] = useState<ProjectType[]>([]);
+  const [tags, setTags] = useState<ProjectTag[]>([]);
+  const [availableServices, setAvailableServices] = useState<ProjectServiceItem[]>([]);
+  const [teamMembers, setTeamMembers] = useState<ProjectTeamMember[]>([]);
+
   const [titulo, setTitulo] = useState(project.titulo);
+  const [projectTypeId, setProjectTypeId] = useState(project.projectTypeId ?? "");
+  const [responsibleUserId, setResponsibleUserId] = useState(project.responsibleUserId ?? "");
   const [templateType, setTemplateType] = useState<TemplateTypeValue>(project.templateType);
   const [internalStatus, setInternalStatus] = useState(project.internalStatus);
   const [clientStatus, setClientStatus] = useState(project.clientStatus);
+  const [numeroProcessoAtual, setNumeroProcessoAtual] = useState(
+    project.numeroProcessoAtual ?? "",
+  );
   const [processoAnterior, setProcessoAnterior] = useState(project.processoAnterior ?? "");
   const [classificacao, setClassificacao] = useState(project.classificacao ?? "");
   const [lotacao, setLotacao] = useState(project.lotacao?.toString() ?? "");
@@ -49,16 +66,55 @@ export function ProjectTechnicalTab({
   const [altura, setAltura] = useState(project.altura?.toString() ?? "");
   const [area, setArea] = useState(project.area?.toString() ?? "");
   const [cargaIncendio, setCargaIncendio] = useState(project.cargaIncendio?.toString() ?? "");
-  const [servicos, setServicos] = useState<string[]>(
-    Array.isArray(project.servicosSelecionados) ? project.servicosSelecionados : [],
+  const [valorDae, setValorDae] = useState(project.valorDae?.toString() ?? "");
+  const [riscosEspeciais, setRiscosEspeciais] = useState(project.riscosEspeciais ?? "");
+  const [observacoes, setObservacoes] = useState(project.observacoes ?? "");
+  const [sameAddressAsClient, setSameAddressAsClient] = useState(
+    project.sameAddressAsClient ?? true,
+  );
+  const [edificacaoCep, setEdificacaoCep] = useState(project.edificacaoCep ?? "");
+  const [edificacaoLogradouro, setEdificacaoLogradouro] = useState(
+    project.edificacaoLogradouro ?? "",
+  );
+  const [edificacaoNumero, setEdificacaoNumero] = useState(project.edificacaoNumero ?? "");
+  const [edificacaoComplemento, setEdificacaoComplemento] = useState(
+    project.edificacaoComplemento ?? "",
+  );
+  const [edificacaoBairro, setEdificacaoBairro] = useState(project.edificacaoBairro ?? "");
+  const [selectedTagIds, setSelectedTagIds] = useState<string[]>(
+    (project.tags ?? []).map((t) => t.id),
+  );
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(
+    (project.services ?? []).map((s) => s.id),
   );
   const [datas, setDatas] = useState<DatasCBMSE>(project.datasCBMSE ?? {});
 
   useEffect(() => {
+    Promise.all([
+      listProjectTypes(true),
+      listProjectTags(true),
+      listProjectServices(true),
+      listProjectTeamMembers(),
+    ])
+      .then(([types, tagList, svcList, members]) => {
+        setProjectTypes(types);
+        setTags(tagList);
+        setAvailableServices(svcList);
+        setTeamMembers(members);
+      })
+      .catch(() => {
+        // silent fallback
+      });
+  }, []);
+
+  useEffect(() => {
     setTitulo(project.titulo);
+    setProjectTypeId(project.projectTypeId ?? "");
+    setResponsibleUserId(project.responsibleUserId ?? "");
     setTemplateType(project.templateType);
     setInternalStatus(project.internalStatus);
     setClientStatus(project.clientStatus);
+    setNumeroProcessoAtual(project.numeroProcessoAtual ?? "");
     setProcessoAnterior(project.processoAnterior ?? "");
     setClassificacao(project.classificacao ?? "");
     setLotacao(project.lotacao?.toString() ?? "");
@@ -66,7 +122,17 @@ export function ProjectTechnicalTab({
     setAltura(project.altura?.toString() ?? "");
     setArea(project.area?.toString() ?? "");
     setCargaIncendio(project.cargaIncendio?.toString() ?? "");
-    setServicos(Array.isArray(project.servicosSelecionados) ? project.servicosSelecionados : []);
+    setValorDae(project.valorDae?.toString() ?? "");
+    setRiscosEspeciais(project.riscosEspeciais ?? "");
+    setObservacoes(project.observacoes ?? "");
+    setSameAddressAsClient(project.sameAddressAsClient ?? true);
+    setEdificacaoCep(project.edificacaoCep ?? "");
+    setEdificacaoLogradouro(project.edificacaoLogradouro ?? "");
+    setEdificacaoNumero(project.edificacaoNumero ?? "");
+    setEdificacaoComplemento(project.edificacaoComplemento ?? "");
+    setEdificacaoBairro(project.edificacaoBairro ?? "");
+    setSelectedTagIds((project.tags ?? []).map((t) => t.id));
+    setSelectedServiceIds((project.services ?? []).map((s) => s.id));
     setDatas(project.datasCBMSE ?? {});
   }, [project]);
 
@@ -76,9 +142,15 @@ export function ProjectTechnicalTab({
     return Number.isNaN(n) ? null : n;
   };
 
-  const toggleServico = (servico: string) => {
-    setServicos((prev) =>
-      prev.includes(servico) ? prev.filter((s) => s !== servico) : [...prev, servico],
+  const toggleTag = (id: string) => {
+    setSelectedTagIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const toggleService = (id: string) => {
+    setSelectedServiceIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
 
@@ -88,9 +160,12 @@ export function ProjectTechnicalTab({
     try {
       const updated = await updateProject(project.id, {
         titulo: titulo.trim() || project.titulo,
+        projectTypeId: projectTypeId || null,
+        responsibleUserId: responsibleUserId || null,
         templateType,
         internalStatus,
         clientStatus,
+        numeroProcessoAtual: numeroProcessoAtual.trim() || null,
         processoAnterior: processoAnterior.trim() || null,
         classificacao: classificacao.trim() || null,
         lotacao: toOptionalNumber(lotacao),
@@ -98,7 +173,17 @@ export function ProjectTechnicalTab({
         altura: toOptionalNumber(altura),
         area: toOptionalNumber(area),
         cargaIncendio: toOptionalNumber(cargaIncendio),
-        servicosSelecionados: servicos,
+        valorDae: toOptionalNumber(valorDae),
+        riscosEspeciais: riscosEspeciais.trim() || null,
+        observacoes: observacoes.trim() || null,
+        sameAddressAsClient,
+        edificacaoCep: sameAddressAsClient ? null : edificacaoCep.trim() || null,
+        edificacaoLogradouro: sameAddressAsClient ? null : edificacaoLogradouro.trim() || null,
+        edificacaoNumero: sameAddressAsClient ? null : edificacaoNumero.trim() || null,
+        edificacaoComplemento: sameAddressAsClient ? null : edificacaoComplemento.trim() || null,
+        edificacaoBairro: sameAddressAsClient ? null : edificacaoBairro.trim() || null,
+        tagIds: selectedTagIds,
+        serviceIds: selectedServiceIds,
         datasCBMSE: datas,
       });
       onUpdated(updated);
@@ -125,6 +210,36 @@ export function ProjectTechnicalTab({
             />
           </div>
           <div className="space-y-1.5">
+            <label className="text-xs font-medium">Tipo de Projeto</label>
+            <select
+              value={projectTypeId}
+              onChange={(e) => setProjectTypeId(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            >
+              <option value="">Não definido</option>
+              {projectTypes.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Responsável</label>
+            <select
+              value={responsibleUserId}
+              onChange={(e) => setResponsibleUserId(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            >
+              <option value="">Sem responsável</option>
+              {teamMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
             <label className="text-xs font-medium">Template</label>
             <select
               value={templateType}
@@ -137,6 +252,18 @@ export function ProjectTechnicalTab({
                 </option>
               ))}
             </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Valor do DAE (R$)</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={valorDae}
+              onChange={(e) => setValorDae(e.target.value)}
+              placeholder="0,00"
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-medium">Status Interno</label>
@@ -167,6 +294,16 @@ export function ProjectTechnicalTab({
             </select>
           </div>
           <div className="space-y-1.5">
+            <label className="text-xs font-medium">Nº do Processo Atual</label>
+            <input
+              type="text"
+              value={numeroProcessoAtual}
+              onChange={(e) => setNumeroProcessoAtual(e.target.value)}
+              placeholder="Nº processo atual"
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
+          </div>
+          <div className="space-y-1.5">
             <label className="text-xs font-medium">Processo Anterior</label>
             <input
               type="text"
@@ -177,6 +314,98 @@ export function ProjectTechnicalTab({
             />
           </div>
         </div>
+
+        {tags.length > 0 && (
+          <div className="pt-2 space-y-2">
+            <label className="text-xs font-medium block">TAGs</label>
+            <div className="flex flex-wrap gap-2">
+              {tags.map((tag) => {
+                const selected = selectedTagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => toggleTag(tag.id)}
+                    className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                      selected
+                        ? "border-[var(--primary)] bg-[var(--primary)]/10 font-medium"
+                        : "border-[var(--border)] hover:bg-[var(--muted)]/60"
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: tag.color }}
+                    />
+                    {tag.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <h2 className="text-sm font-semibold">Endereço da Edificação</h2>
+        <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+          <input
+            type="checkbox"
+            checked={sameAddressAsClient}
+            onChange={(e) => setSameAddressAsClient(e.target.checked)}
+            className="accent-[var(--primary)]"
+          />
+          Endereço da edificação igual ao do cliente?
+        </label>
+
+        {!sameAddressAsClient && (
+          <div className="grid grid-cols-1 sm:grid-cols-6 gap-4">
+            <div className="sm:col-span-2 space-y-1.5">
+              <label className="text-xs font-medium">CEP</label>
+              <input
+                type="text"
+                value={edificacaoCep}
+                onChange={(e) => setEdificacaoCep(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+              />
+            </div>
+            <div className="sm:col-span-4 space-y-1.5">
+              <label className="text-xs font-medium">Logradouro</label>
+              <input
+                type="text"
+                value={edificacaoLogradouro}
+                onChange={(e) => setEdificacaoLogradouro(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+              />
+            </div>
+            <div className="sm:col-span-1 space-y-1.5">
+              <label className="text-xs font-medium">Número</label>
+              <input
+                type="text"
+                value={edificacaoNumero}
+                onChange={(e) => setEdificacaoNumero(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1.5">
+              <label className="text-xs font-medium">Complemento</label>
+              <input
+                type="text"
+                value={edificacaoComplemento}
+                onChange={(e) => setEdificacaoComplemento(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+              />
+            </div>
+            <div className="sm:col-span-3 space-y-1.5">
+              <label className="text-xs font-medium">Bairro</label>
+              <input
+                type="text"
+                value={edificacaoBairro}
+                onChange={(e) => setEdificacaoBairro(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+              />
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="border border-[var(--border)] rounded-xl p-5 space-y-4">
@@ -246,26 +475,55 @@ export function ProjectTechnicalTab({
             />
           </div>
         </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Riscos Especiais</label>
+            <input
+              type="text"
+              value={riscosEspeciais}
+              onChange={(e) => setRiscosEspeciais(e.target.value)}
+              placeholder="Ex: Central de GLP, inflamáveis..."
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium">Observações do Projeto</label>
+            <textarea
+              rows={2}
+              value={observacoes}
+              onChange={(e) => setObservacoes(e.target.value)}
+              placeholder="Anotações gerais..."
+              className="w-full px-3 py-2 text-sm border border-[var(--border)] rounded-lg bg-[var(--background)]"
+            />
+          </div>
+        </div>
       </section>
 
       <section className="border border-[var(--border)] rounded-xl p-5 space-y-3">
         <h2 className="text-sm font-semibold">Serviços Selecionados</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-          {SERVICOS_DISPONIVEIS.map((servico) => (
-            <label
-              key={servico}
-              className="flex items-center gap-2 text-xs px-3 py-2 border border-[var(--border)] rounded-lg cursor-pointer hover:bg-[var(--muted)]/50"
-            >
-              <input
-                type="checkbox"
-                checked={servicos.includes(servico)}
-                onChange={() => toggleServico(servico)}
-                className="accent-[var(--primary)]"
-              />
-              <span>{servico}</span>
-            </label>
-          ))}
-        </div>
+        {availableServices.length === 0 ? (
+          <p className="text-xs text-[var(--muted-foreground)]">
+            Nenhum serviço ativo cadastrado em Cadastros.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+            {availableServices.map((servico) => (
+              <label
+                key={servico.id}
+                className="flex items-center gap-2 text-xs px-3 py-2 border border-[var(--border)] rounded-lg cursor-pointer hover:bg-[var(--muted)]/50"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedServiceIds.includes(servico.id)}
+                  onChange={() => toggleService(servico.id)}
+                  className="accent-[var(--primary)]"
+                />
+                <span>{servico.name}</span>
+              </label>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="border border-[var(--border)] rounded-xl p-5 space-y-4">

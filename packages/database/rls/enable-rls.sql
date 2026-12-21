@@ -17,11 +17,18 @@ ALTER TABLE "organization" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "member" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "invitation" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "client" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "client_contact" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "contract" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "project" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "checklist_group" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "checklist_item" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "project_file" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "project_comment" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "project_tag" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "project_type" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "project_service" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "project_tag_link" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "project_service_link" ENABLE ROW LEVEL SECURITY;
 
 -- ─── Revoke direct access from anon and authenticated roles ─────────────────
 
@@ -33,10 +40,17 @@ REVOKE ALL ON "organization" FROM anon, authenticated;
 REVOKE ALL ON "member" FROM anon, authenticated;
 REVOKE ALL ON "invitation" FROM anon, authenticated;
 REVOKE ALL ON "client" FROM anon, authenticated;
+REVOKE ALL ON "client_contact" FROM anon, authenticated;
 REVOKE ALL ON "contract" FROM anon, authenticated;
 REVOKE ALL ON "project" FROM anon, authenticated;
 REVOKE ALL ON "checklist_group" FROM anon, authenticated;
 REVOKE ALL ON "checklist_item" FROM anon, authenticated;
 REVOKE ALL ON "project_file" FROM anon, authenticated;
+REVOKE ALL ON "project_comment" FROM anon, authenticated;
+REVOKE ALL ON "project_tag" FROM anon, authenticated;
+REVOKE ALL ON "project_type" FROM anon, authenticated;
+REVOKE ALL ON "project_service" FROM anon, authenticated;
+REVOKE ALL ON "project_tag_link" FROM anon, authenticated;
+REVOKE ALL ON "project_service_link" FROM anon, authenticated;
 
 COMMIT;

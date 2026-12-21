@@ -24,6 +24,22 @@ export const CLIENT_TYPE_LABELS: Record<ClientType, string> = {
   PF: "Pessoa Física",
 };
 
+export const CLIENT_CONTACT_ROLES = [
+  "SUPERVISOR",
+  "ENCARREGADO",
+  "PROCURADOR",
+  "OUTRO",
+] as const;
+
+export type ClientContactRoleValue = (typeof CLIENT_CONTACT_ROLES)[number];
+
+export const CLIENT_CONTACT_ROLE_LABELS: Record<ClientContactRoleValue, string> = {
+  SUPERVISOR: "Supervisor",
+  ENCARREGADO: "Encarregado",
+  PROCURADOR: "Procurador",
+  OUTRO: "Outro",
+};
+
 // ─── Módulo: Financeiro ───
 
 export const CONTRACT_STATUSES = [
@@ -81,6 +97,59 @@ export const FILE_UPLOADER_LABELS: Record<FileUploaderValue, string> = {
   INTERNO: "Interno",
   CLIENTE: "Cliente",
 };
+
+export const DOCUMENT_TYPES = [
+  "ART",
+  "Declaração de não uso de GLP ou GN",
+  "Documento complementar 1",
+  "Documento complementar 2",
+  "Documento complementar 3",
+  "Documento complementar 4",
+  "Memorial básico de construção",
+  "Memorial Descritivo",
+  "Memorial industrial de segurança contra incêndio",
+  "Planta 01",
+  "Planta 02",
+  "Planta 03",
+  "Planta 04",
+  "Planta 05",
+  "Planta 06",
+  "Planta 07",
+  "DAE",
+  "Outro",
+] as const;
+
+export type DocumentTypeOption = (typeof DOCUMENT_TYPES)[number];
+
+export const DOCUMENT_STATUSES = [
+  "EXIGENCIAS_LEVANTADAS",
+  "APROVADO_CBMSE",
+  "PENDENTE_ASSINATURA",
+] as const;
+
+export type DocumentStatusValue = (typeof DOCUMENT_STATUSES)[number];
+
+export const DOCUMENT_STATUS_LABELS: Record<DocumentStatusValue, string> = {
+  EXIGENCIAS_LEVANTADAS: "Exigências Levantadas",
+  APROVADO_CBMSE: "Aprovado CBMSE",
+  PENDENTE_ASSINATURA: "Pendente assinatura",
+};
+
+export type FileReviewFlagCode =
+  | "FILE_OVER_5MB"
+  | "NON_PDF_FILE"
+  | "CNPJ_MISMATCH"
+  | "CEP_MISMATCH"
+  | "ADDRESS_MISMATCH"
+  | "PROJECT_DATA_MISSING";
+
+export interface FileReviewFlag {
+  code: FileReviewFlagCode;
+  severity: "warning" | "info";
+  message: string;
+  expected?: string | null;
+  found?: string | null;
+}
 
 export const PROJECT_INTERNAL_STATUSES = [
   "EM_ELABORACAO",

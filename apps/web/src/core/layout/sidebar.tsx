@@ -7,6 +7,7 @@ import {
   Flame,
   Users,
   FileText,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { cn } from "../utils/cn";
@@ -39,6 +40,11 @@ const navItems: NavItem[] = [
     icon: FileText,
     badge: "Base",
     badgeVariant: "muted",
+  },
+  {
+    href: "/dashboard/cadastros",
+    label: "Cadastros",
+    icon: SlidersHorizontal,
   },
 ];
 

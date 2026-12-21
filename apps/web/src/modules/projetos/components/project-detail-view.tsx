@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckSquare, FileText, Sliders, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckSquare, FileText, MessageSquare, Sliders, Trash2 } from "lucide-react";
 import {
   PROJECT_CLIENT_STATUS_LABELS,
   PROJECT_INTERNAL_STATUS_LABELS,
@@ -21,10 +21,11 @@ import {
 import { deleteProject, getProject } from "../api";
 import type { Project } from "../types";
 import { ProjectChecklistTab } from "./project-checklist-tab";
+import { ProjectCommentsTab } from "./project-comments-tab";
 import { ProjectFilesTab } from "./project-files-tab";
 import { ProjectTechnicalTab } from "./project-technical-tab";
 
-type TabKey = "tecnico" | "checklist" | "arquivos";
+type TabKey = "tecnico" | "checklist" | "arquivos" | "comentarios";
 
 export function ProjectDetailView({ projectId }: { projectId: string }) {
   const router = useRouter();
@@ -109,6 +110,11 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
       key: "arquivos",
       label: `Arquivos (${project.files.length})`,
       icon: FileText,
+    },
+    {
+      key: "comentarios",
+      label: "Comentários",
+      icon: MessageSquare,
     },
   ];
 
@@ -203,6 +209,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
           }
         />
       )}
+      {activeTab === "comentarios" && <ProjectCommentsTab projectId={project.id} />}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   CsrfGuard,
   SessionMiddleware,
 } from "./core";
+import { CadastrosModule } from "./modules/cadastros";
 import { CrmModule } from "./modules/crm";
 import { FinanceiroModule } from "./modules/financeiro";
 import { ProjetosModule } from "./modules/projetos";
@@ -46,6 +47,7 @@ import { ProjetosModule } from "./modules/projetos";
       },
     ]),
     CoreModule,
+    CadastrosModule,
     CrmModule,
     FinanceiroModule,
     ProjetosModule,

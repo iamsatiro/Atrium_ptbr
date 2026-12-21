@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
 import {
   Badge,
   EmptyState,
@@ -14,6 +14,7 @@ import {
 import { deleteClient, listClients } from "../api";
 import type { Client } from "../types";
 import { ClientFormModal } from "./client-form-modal";
+import { ImportClientsModal } from "./import-clients-modal";
 
 export function ClientsView() {
   const toast = useToast();
@@ -23,6 +24,7 @@ export function ClientsView() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Client | null>(null);
 
   const load = useCallback(
@@ -74,17 +76,27 @@ export function ClientsView() {
             Cadastro mínimo de clientes para vínculo com projetos e contratos.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(null);
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
-        >
-          <Plus size={16} />
-          Novo Cliente
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 border border-[var(--border)] rounded-lg text-sm font-medium hover:bg-[var(--muted)] transition-colors"
+          >
+            <Upload size={16} />
+            Importar em Lote (.xlsx)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg text-sm font-medium hover:opacity-90 transition-opacity"
+          >
+            <Plus size={16} />
+            Novo Cliente
+          </button>
+        </div>
       </div>
 
       <div className="relative max-w-sm">
@@ -206,6 +218,12 @@ export function ClientsView() {
         client={editing}
         onClose={() => setModalOpen(false)}
         onSaved={() => void load(search)}
+      />
+
+      <ImportClientsModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={() => void load(search)}
       />
     </div>
   );

@@ -1,12 +1,21 @@
-import type { FileCategoryValue, FileUploaderValue, TemplateTypeValue } from "@atrium/shared";
+import type {
+  DocumentStatusValue,
+  FileCategoryValue,
+  FileUploaderValue,
+  TemplateTypeValue,
+} from "@atrium/shared";
 import { apiFetch, apiUpload } from "@/core/utils/api";
 import type {
   ChecklistGroup,
   ChecklistItem,
   CreateProjectInput,
   Project,
+  ProjectComment,
   ProjectFile,
+  ProjectImportResult,
+  ProjectOverviewData,
   ProjectSummary,
+  ProjectTeamMember,
   UpdateProjectInput,
 } from "./types";
 
@@ -17,6 +26,9 @@ export interface ListProjectsParams {
   templateType?: TemplateTypeValue | "";
   internalStatus?: string;
   clientId?: string;
+  projectTypeId?: string;
+  responsibleUserId?: string;
+  tagId?: string;
 }
 
 export function listProjects(params: ListProjectsParams = {}): Promise<ProjectSummary[]> {
@@ -25,8 +37,64 @@ export function listProjects(params: ListProjectsParams = {}): Promise<ProjectSu
   if (params.templateType) qs.set("templateType", params.templateType);
   if (params.internalStatus) qs.set("internalStatus", params.internalStatus);
   if (params.clientId) qs.set("clientId", params.clientId);
+  if (params.projectTypeId) qs.set("projectTypeId", params.projectTypeId);
+  if (params.responsibleUserId) qs.set("responsibleUserId", params.responsibleUserId);
+  if (params.tagId) qs.set("tagId", params.tagId);
   const query = qs.toString();
   return apiFetch<ProjectSummary[]>(`/projetos${query ? `?${query}` : ""}`);
+}
+
+export function listProjectTeamMembers(): Promise<ProjectTeamMember[]> {
+  return apiFetch<ProjectTeamMember[]>("/projetos/members");
+}
+
+export function getProjectsOverview(): Promise<ProjectOverviewData> {
+  return apiFetch<ProjectOverviewData>("/projetos/overview");
+}
+
+export function listProjectComments(projectId: string): Promise<ProjectComment[]> {
+  return apiFetch<ProjectComment[]>(`/projetos/${projectId}/comments`);
+}
+
+export function createProjectComment(
+  projectId: string,
+  data: { content: string; mentionedUserIds?: string[] },
+): Promise<ProjectComment> {
+  return apiFetch<ProjectComment>(`/projetos/${projectId}/comments`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function updateProjectComment(
+  projectId: string,
+  commentId: string,
+  data: { content: string; mentionedUserIds?: string[] },
+): Promise<ProjectComment> {
+  return apiFetch<ProjectComment>(`/projetos/${projectId}/comments/${commentId}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+export function deleteProjectComment(
+  projectId: string,
+  commentId: string,
+): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch<{ deleted: boolean; id: string }>(
+    `/projetos/${projectId}/comments/${commentId}`,
+    { method: "DELETE" },
+  );
+}
+
+export function projectImportTemplateUrl(): string {
+  return `${API_URL}/api/projetos/import-template`;
+}
+
+export function importProjectsXlsx(file: File): Promise<ProjectImportResult> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiUpload<ProjectImportResult>("/projetos/import", formData);
 }
 
 export function getProject(id: string): Promise<Project> {
@@ -130,6 +198,9 @@ export function uploadProjectFile(
     categoria: FileCategoryValue;
     enviadoPor: FileUploaderValue;
     exigeAssinatura: boolean;
+    revisao?: string;
+    tipoDocumento?: string;
+    statusDocumento?: DocumentStatusValue;
   },
 ): Promise<ProjectFile> {
   const formData = new FormData();
@@ -137,6 +208,9 @@ export function uploadProjectFile(
   formData.append("categoria", meta.categoria);
   formData.append("enviadoPor", meta.enviadoPor);
   formData.append("exigeAssinatura", String(meta.exigeAssinatura));
+  if (meta.revisao?.trim()) formData.append("revisao", meta.revisao.trim());
+  if (meta.tipoDocumento?.trim()) formData.append("tipoDocumento", meta.tipoDocumento.trim());
+  if (meta.statusDocumento) formData.append("statusDocumento", meta.statusDocumento);
   return apiUpload<ProjectFile>(`/projetos/${projectId}/files`, formData);
 }
 
@@ -145,6 +219,9 @@ export function updateProjectFileValidation(
   fileId: string,
   data: {
     exigeAssinatura?: boolean;
+    revisao?: string | null;
+    tipoDocumento?: string | null;
+    statusDocumento?: DocumentStatusValue | null;
   },
 ): Promise<ProjectFile> {
   return apiFetch<ProjectFile>(`/projetos/${projectId}/files/${fileId}`, {
