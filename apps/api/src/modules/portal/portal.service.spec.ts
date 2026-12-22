@@ -224,7 +224,16 @@ describe("PortalService", () => {
       {} as PortalAccessService,
     );
 
-    const detail = await service.getClientProject("org_1", "usr_1", "proj_1");
+    const detail = (await service.getClientProject("org_1", "usr_1", "proj_1")) as {
+      progress: number;
+      valorDae: number;
+      daeFileId: string;
+      address: { cep: string | null };
+      requiredDocuments: Array<{ uploadedFile: unknown }>;
+      signatureDocuments: Array<{ signedFile?: { id: string } | null }>;
+      docSummary: { total: number; completed: number; pending: number };
+      checklistGroups?: unknown;
+    };
     expect(detail.progress).toBe(50);
     expect(detail.valorDae).toBe(1250.5);
     expect(detail.daeFileId).toBe("f_dae");
@@ -232,7 +241,7 @@ describe("PortalService", () => {
     expect(detail.requiredDocuments[0].uploadedFile).toBeNull();
     expect(detail.signatureDocuments[0].signedFile?.id).toBe("f_cli");
     expect(detail.docSummary).toEqual({ total: 2, completed: 1, pending: 1 });
-    expect((detail as Record<string, unknown>).checklistGroups).toBeUndefined();
+    expect(detail.checklistGroups).toBeUndefined();
   });
 
   it("blocks download of non-eligible internal files in portal", async () => {

@@ -57,7 +57,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
       role?: string;
       canAccessContractBilling?: boolean;
       canEditContractBilling?: boolean;
-    }>("/usuarios/me/permissions")
+    }>("/usuarios/me-permissions")
       .then((perms) => {
         setUserRole(perms.role ?? null);
         setCanAccessContractBilling(Boolean(perms.canAccessContractBilling));
